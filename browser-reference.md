@@ -87,12 +87,12 @@ flowchart TD
 | 判据分支 | 两项都满足 → 通过，进 1.5<br>任一不满足 → 连错身份，停，报用户 |
 | 两个字段都看 | 只看 `Profile Path` 能证明身份对，但证明不了调试端口来自这个 profile——Chrome ≥136 在默认目录下静默忽略端口，身份看着对、端口其实来自别处 |
 | 路径比对 | 按路径段，不按后缀：`\` 全换成 `/` → 按 `/` 切段 → 判断含 2.3 算出的目录名 → Windows 忽略大小写 |
-| 实测样例 | `--user-data-dir` 指父目录，`Profile Path` 报的是其下的 `Default` 子目录 |
+| 目录关系 | `--user-data-dir` 指父目录，`Profile Path` 报的是其下的 `Default` 子目录 |
 | 取命令行 | 走 `chrome://version` 页面；不用 `Browser.getBrowserCommandLine`——该 CDP 方法需 `--enable-automation`，普通启动拿不到，会报错 |
 
 ```
---user-data-dir=/home/wentao/.claude-tmp/probe-profile
-Profile Path     /home/wentao/.claude-tmp/probe-profile/Default
+--user-data-dir=<浏览器用户数据目录>
+Profile Path     <浏览器用户数据目录>/Default
 ```
 
 ### 1.5 关闭检查标签页

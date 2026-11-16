@@ -1,59 +1,33 @@
+# 通用格式示例；结论与证据须根据实际项目填写。
 id: 1
-title: 001-login-crash
-user_input: |
-  用户原话："今天早上想登录查账户，结果一点提交就白屏，刷新也没用。"
+title: 001-example-issue
+user_input: "<用户原始问题描述>"
+summary: "<问题现象与影响>"
 
-summary: 登录点击提交白屏，所有用户无法登录
+scenario: "<用户角色、使用上下文、操作与实际结果>"
+impact: "<影响范围、严重程度与发生频率>"
+flow: |
+  <用户操作及系统处理步骤，标明正常步骤与问题点>
+root_cause: "<已核实的根因结论与触发机制>"
 
-scenario: |
-  运维同事在早高峰登录账户查数据，在登录页输入账号密码后点击「登录」，
-  页面没有跳转，直接白屏，刷新后仍停在同一页面。
-
-repro_steps: |
-  1. dev 启动服务：./scripts/start.sh --dev
-  2. 打开 http://localhost:9088/login
-  3. 输入已存在账号，密码故意输错
-  4. 点击「登录」
-
-  修复前：页面白屏，控制台报 token undefined。
-
-impact: |
-  所有用户在密码输错时都会白屏，看不到「密码错误」提示，登录入口在早高峰实际不可用。
-  线上每天约 200 次登录失败，全部表现为白屏，P1。
-
-root_cause: |
-  后端密码错误时返回的响应体没有 token 字段，前端登录处理假定 token 一定存在，
-  直接读取导致 undefined 并抛出异常。页面没有错误边界，异常最终表现为整页白屏。
-
-evidence:
+analysis:
   - step: 1
-    claim: 密码错误时后端返回 401，响应体不含 token 字段
+    claim: "<由该步骤日志证据直接支持的断言>"
     type: log
-    locator: prod log/server.log:118
+    locator: "<日志绝对路径>:<行号>"
     snippet: |
-      POST /login 401 {"error": "invalid_grant"}
+      <定位处的日志原文>
   - step: 2
-    claim: 前端登录处理只判断 response.ok，非 200 时仍继续读取 token
+    claim: "<由该步骤代码证据直接支持的断言>"
     type: code
-    locator: src/frontend/login.js:52-60 @ 3f9c2ab
+    locator: "<代码路径>:<行号> @ <commit SHA>"
     snippet: |
-      const data = await res.json();
-      localStorage.setItem("token", data.token);
-      if (!res.ok) throw new Error(data.message);
+      <定位处的代码原文>
 
-log_gap: |
-  现状：登录失败只记录 HTTP 状态码，没有记录错误类型，也看不出前端是否读到了 token。
-  需补充：401 响应日志增加 error 字段；前端白屏时上报一次带页面路由与错误栈的事件。
-
-fix_plan: |
-  方向：把「认证失败」和「服务异常」分开处理，认证失败不再进入通用兜底分支。
-
-  关键改动点：
-  - 登录处理先判断 HTTP 401，读取响应体里的错误类型并展示给用户
-  - 其他非 200 响应继续走通用错误提示
-  - 登录页增加错误边界，避免单个异常导致整页白屏
-
-  不做：不修改后端的错误响应结构；本次只改前端对错误的解读与展示。
+log_gap: "<缺少的信息、诊断影响与补充位置；日志充足时填写 N/A>"
+fix_plan:
+  quick_fix: "<止血目标、方向、用户感受、代价、未解决问题与上线条件>"
+  permanent_fix: "<根治方向、关键改动、范围边界与上线条件>"
 
 result:
   type: converted_to_feature

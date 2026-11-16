@@ -66,7 +66,7 @@ _YAML_FIELDS = {"analysis"}
 def new(title: str, slug: str, user_input: str, priority: str, summary: str | None) -> None:
     """Create new issue (status=open).
 
-    Directory name: <NNN>-<slug> (e.g., 001-login-crash).
+    Directory name: <NNN>-<slug> (e.g., 001-example-issue).
     --user-input preserves user's original description verbatim (required).
     """
     import re

@@ -184,7 +184,7 @@ Workspace: <worktree 绝对路径>
 
 | 改动落在 | 验收入口 |
 |---------|---------|
-| 模块暴露的 CLI（`src/modules/<module_name>/cli.py`） | 执行 `python3 src/modules/<module_name>/cli.py --help` + 各子命令 |
+| 模块暴露的 CLI（`src/modules/<module_name>/cli.py`） | 在验收工作区根目录执行 `python3 -m src.modules.<module_name>.cli --help` + 各子命令 |
 | `src/backend/` | HTTP API 调用（启动 backend，调 REST API） |
 | `src/frontend/` | 操作 Web UI（完整端到端）；通道与身份核验见 `.claude/agents/browser-reference.md` |
 | `src/skill/` | 按 skill 的调用方式（经 CLI）执行 |
@@ -205,7 +205,7 @@ Workspace: <worktree 绝对路径>
 | 数据结构 | `doc/modules/<module_name>/schema.md` |
 | 数据持久化 | `doc/modules/<module_name>/persistence.md` |
 | 接口契约 | `doc/modules/<module_name>/api.md` |
-| CLI 接口 | `python3 src/modules/<module_name>/cli.py --help` 实际输出，与 `doc/modules/<module_name>/cli.md` 比对一致（仅暴露 CLI 的模块） |
+| CLI 接口 | 在验收工作区根目录执行 `python3 -m src.modules.<module_name>.cli --help` 的实际输出，与 `doc/modules/<module_name>/cli.md` 比对一致（仅暴露 CLI 的模块） |
 | Backend HTTP 契约 | `doc/backend/<service_name>/openapi.*.yaml`，核对路径 / 请求 / 响应 |
 | Backend 实现 | `doc/backend/<service_name>/api.*.md`，核对 operationId 覆盖与实现一致性 |
 
@@ -220,7 +220,7 @@ Workspace: <worktree 绝对路径>
 #### 6.2.1 CLI 场景验收
 
 1. 准备测试输入（JSON / 参数）
-2. 执行 `python3 src/modules/<module_name>/cli.py <command> [args]`
+2. 在验收工作区根目录执行 `python3 -m src.modules.<module_name>.cli <command> [args]`
 3. 验证输出格式与 `--help` 描述一致
 4. 验证完整链路（CLI → `src/modules/<module_name>` → Data Layer）
 
@@ -232,6 +232,8 @@ Workspace: <worktree 绝对路径>
 4. 按用例观测点验证业务结果及涉及的持久化结果，验证完整链路（HTTP API → Backend → `src/modules/<module_name>` → Data Layer）
 
 #### 6.2.3 Frontend 浏览器场景验收
+
+读取本工作区 `.claude/agents/design-reference.md` 的「UI Layer」章节，按其中适用的设计原则检查；具体页面行为以 spec 与用户已确认的实际页面、交互效果为依据。
 
 1. 按 `.claude/agents/browser-reference.md` 检测、建立并核验浏览器通道，启动本次验收工作区的前后端服务；核对目标页面与其调用的 backend 均来自该工作区
 2. 从页面入口执行 E2E 用例，通过用户操作触发业务，使用真实 backend，验证页面反馈、业务结果及涉及的持久化结果，覆盖完整业务链路（Web UI → Backend → `src/modules/<module_name>` → Data Layer）；不得用前端模拟响应代替正式验收

@@ -216,7 +216,7 @@ git -C <Workspace> ls-files | xargs wc -l 2>/dev/null | sort -rn | awk '$1 > 100
 
 #### 3.2.3 schema 一致性
 
-**对比对象**：`doc/modules/<module>/schema.md` vs `src/modules/<module>/models.py`。
+**对比对象**：`doc/modules/<module>/schema.md` vs `src/modules/<module>/schema.py`。
 
 **归一化**：`Optional[X]` vs `X | None`、默认值写法、嵌套 / 泛型表示。
 
@@ -236,7 +236,7 @@ git -C <Workspace> ls-files | xargs wc -l 2>/dev/null | sort -rn | awk '$1 > 100
 
 #### 3.2.5 CLI 一致性
 
-**扫描**：对每个暴露 CLI 的模块，执行 `python3 src/modules/<module>/cli.py --help`，与 `doc/modules/<module>/cli.md` 比对。
+**扫描**：对每个暴露 CLI 的模块，在 `{Workspace}` 根目录执行 `python3 -m src.modules.<module>.cli --help`，与 `doc/modules/<module>/cli.md` 比对。
 
 **比对项**：命令 / 子命令、参数、JSON I/O 结构、错误码、使用示例。
 

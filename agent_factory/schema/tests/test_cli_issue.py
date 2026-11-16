@@ -27,16 +27,16 @@ def test_issue_new_creates_files(tmp_path, monkeypatch):
     result = runner.invoke(main, [
         "issue", "new",
         "--title", "登录崩溃",
-        "--slug", "login-crash",
+        "--slug", "example-issue",
         "--user-input", "用户反馈登录就崩溃了",
         "--priority", "P1",
     ])
     assert result.exit_code == 0
     assert "Created issue 1" in result.output
-    assert "001-login-crash" in result.output
+    assert "001-example-issue" in result.output
 
-    issue = load_yaml(tmp_path / ".issues" / "001-login-crash" / "ISSUE.yaml")
-    assert issue["title"] == "001-login-crash"
+    issue = load_yaml(tmp_path / ".issues" / "001-example-issue" / "ISSUE.yaml")
+    assert issue["title"] == "001-example-issue"
     assert issue["user_input"] == "用户反馈登录就崩溃了"
 
     idx = load_yaml(tmp_path / ".issues" / "index.yaml")
@@ -106,13 +106,13 @@ def test_issue_new_with_summary(tmp_path, monkeypatch):
     result = runner.invoke(main, [
         "issue", "new",
         "--title", "登录崩溃",
-        "--slug", "login-crash",
+        "--slug", "example-issue",
         "--user-input", "用户原话",
         "--summary", "登录点击提交白屏，所有用户无法登录",
     ])
     assert result.exit_code == 0, result.output
 
-    data = load_yaml(tmp_path / ".issues" / "001-login-crash" / "ISSUE.yaml")
+    data = load_yaml(tmp_path / ".issues" / "001-example-issue" / "ISSUE.yaml")
     assert data["summary"] == "登录点击提交白屏，所有用户无法登录"
 
 
@@ -299,7 +299,7 @@ def test_issue_convert_creates_feature_and_closes(tmp_path, monkeypatch):
     runner.invoke(main, ["issue", "set", "1", "fix_plan.permanent_fix", "修复方向"])
     runner.invoke(main, ["issue", "set", "1", "log_gap", "N/A"])
 
-    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "login-crash"])
+    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "example-issue"])
     assert result.exit_code == 0
     assert "Converted issue 1 to feature 1" in result.output
 
@@ -307,7 +307,7 @@ def test_issue_convert_creates_feature_and_closes(tmp_path, monkeypatch):
     assert issue["result"]["type"] == "converted_to_feature"
     assert issue["result"]["feature_id"] == 1
 
-    feature = load_yaml(tmp_path / ".features" / "001-login-crash" / "FEATURE.yaml")
+    feature = load_yaml(tmp_path / ".features" / "001-example-issue" / "FEATURE.yaml")
     assert feature["id"] == 1
     assert feature["user_input"] == "用户原始描述"
     assert feature["source_issue"] == 1
@@ -324,9 +324,9 @@ def test_issue_convert_requires_in_progress(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_issue(tmp_path)
     runner = CliRunner()
-    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "login-crash"])
+    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "example-issue"])
     assert result.exit_code == 3  # invalid transition
-    assert not (tmp_path / ".features" / "001-login-crash").exists()
+    assert not (tmp_path / ".features" / "001-example-issue").exists()
 
 
 def test_issue_convert_requires_analysis(tmp_path, monkeypatch):
@@ -337,9 +337,9 @@ def test_issue_convert_requires_analysis(tmp_path, monkeypatch):
     runner.invoke(main, ["issue", "set", "1", "impact", "y"])
     runner.invoke(main, ["issue", "transition", "1", "--to", "in_progress"])
 
-    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "login-crash"])
+    result = runner.invoke(main, ["issue", "convert", "1", "--slug", "example-issue"])
     assert result.exit_code == 1  # root_cause/fix_plan missing
-    assert not (tmp_path / ".features" / "001-login-crash").exists()
+    assert not (tmp_path / ".features" / "001-example-issue").exists()
 
 
 def test_issue_show_with_converted_result(tmp_path, monkeypatch):
@@ -353,7 +353,7 @@ def test_issue_show_with_converted_result(tmp_path, monkeypatch):
     runner.invoke(main, ["issue", "set", "1", "root_cause", "x"])
     runner.invoke(main, ["issue", "set", "1", "fix_plan.permanent_fix", "y"])
     runner.invoke(main, ["issue", "set", "1", "log_gap", "N/A"])
-    runner.invoke(main, ["issue", "convert", "1", "--slug", "login-crash"])
+    runner.invoke(main, ["issue", "convert", "1", "--slug", "example-issue"])
 
     result = runner.invoke(main, ["issue", "show", "1"])
     assert result.exit_code == 0

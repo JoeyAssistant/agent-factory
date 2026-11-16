@@ -16,7 +16,7 @@ from agent_factory.schema.index import (
 def test_feature_index_item_valid():
     item = FeatureIndexItem(
         id=1,
-        title="收入管理模块",
+        title="示例功能模块",
         status=FeatureStatus.DONE,
         priority=Priority.P1,
     )

@@ -54,7 +54,7 @@ def new(title: str, slug: str, user_input: str, priority: str,
         summary: str | None) -> None:
     """Create new feature (status=draft).
 
-    Directory name: <NNN>-<slug> (e.g., 001-income-module).
+    Directory name: <NNN>-<slug> (e.g., 001-example-feature).
     Both FEATURE.yaml 'title' field and index 'title' field use the directory name.
     """
     import re
@@ -135,7 +135,7 @@ def set_field(feature_id: int, field: str, value: str | None,
         if not sub:
             _invalid_field(field)
         if "." in sub:
-            _invalid_field(field)  # field-level spec paths like spec.income.functions NOT supported
+            _invalid_field(field)  # field-level spec paths like spec.example_module.functions NOT supported
         module = sub
         if remove:
             _spec_remove(feature_id, module); return

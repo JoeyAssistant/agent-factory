@@ -26,7 +26,7 @@ def _init_repo(tmp_path: Path) -> None:
 
 def _new_feature(runner: CliRunner) -> None:
     result = runner.invoke(main, [
-        "feature", "new", "--title", "收入", "--slug", "income-module",
+        "feature", "new", "--title", "示例功能", "--slug", "example-feature",
         "--user-input", "测试",
     ])
     assert result.exit_code == 0, result.output
@@ -36,7 +36,7 @@ def _set_status_done(tmp_path: Path) -> None:
     (tmp_path / ".features" / "index.yaml").write_text(
         "features:\n"
         "- id: 1\n"
-        "  title: 001-income-module\n"
+        "  title: 001-example-feature\n"
         "  status: done\n"
         "  priority: P2\n")
 
@@ -49,20 +49,20 @@ def test_worktree_new_creates_dir_branch_and_record(tmp_path, monkeypatch):
 
     result = runner.invoke(main, ["worktree", "new", "1"])
     assert result.exit_code == 0, result.output
-    assert "Created worktree: .worktrees/feat-001-income-module" in result.output
-    assert "feature/001-income-module" in result.output
+    assert "Created worktree: .worktrees/feat-001-example-feature" in result.output
+    assert "feature/001-example-feature" in result.output
 
     # 目录与分支存在
-    assert (tmp_path / ".worktrees" / "feat-001-income-module").is_dir()
+    assert (tmp_path / ".worktrees" / "feat-001-example-feature").is_dir()
     branches = _git(tmp_path, "branch", "--list").stdout
-    assert "feature/001-income-module" in branches
+    assert "feature/001-example-feature" in branches
 
     # FEATURE.yaml 记录写入（未传 --base 时基线分支为 HEAD）
-    data = load_yaml(tmp_path / ".features" / "001-income-module" / "FEATURE.yaml")
+    data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
     assert data["worktree"] == {
-        "name": "feat-001-income-module",
-        "branch": "feature/001-income-module",
-        "path": ".worktrees/feat-001-income-module",
+        "name": "feat-001-example-feature",
+        "branch": "feature/001-example-feature",
+        "path": ".worktrees/feat-001-example-feature",
         "base": "HEAD",
     }
 
@@ -78,7 +78,7 @@ def test_worktree_new_records_base_branch(tmp_path, monkeypatch):
     result = runner.invoke(main, ["worktree", "new", "1", "--base", "origin/dev"])
     assert result.exit_code == 0, result.output
 
-    data = load_yaml(tmp_path / ".features" / "001-income-module" / "FEATURE.yaml")
+    data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
     assert data["worktree"]["base"] == "origin/dev"
 
 
@@ -103,7 +103,7 @@ def test_worktree_list_shows_binding(tmp_path, monkeypatch):
 
     result = runner.invoke(main, ["worktree", "list"])
     assert result.exit_code == 0, result.output
-    assert "feature/001-income-module" in result.output
+    assert "feature/001-example-feature" in result.output
     assert "-> feature #1" in result.output
     assert "ok" in result.output
 
@@ -119,7 +119,7 @@ def test_worktree_remove_rejects_non_done(tmp_path, monkeypatch):
     assert result.exit_code == 3
     assert "非 done" in result.output
     # worktree 与分支仍在
-    assert (tmp_path / ".worktrees" / "feat-001-income-module").is_dir()
+    assert (tmp_path / ".worktrees" / "feat-001-example-feature").is_dir()
 
 
 def test_worktree_remove_done_cleans_all(tmp_path, monkeypatch):
@@ -135,10 +135,10 @@ def test_worktree_remove_done_cleans_all(tmp_path, monkeypatch):
     assert "Removed worktree" in result.output
 
     # 目录删除、分支删除、记录清除
-    assert not (tmp_path / ".worktrees" / "feat-001-income-module").exists()
+    assert not (tmp_path / ".worktrees" / "feat-001-example-feature").exists()
     branches = _git(tmp_path, "branch", "--list").stdout
-    assert "feature/001-income-module" not in branches
-    data = load_yaml(tmp_path / ".features" / "001-income-module" / "FEATURE.yaml")
+    assert "feature/001-example-feature" not in branches
+    data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
     assert data["worktree"] is None
 
 
@@ -152,12 +152,12 @@ def test_worktree_remove_tolerates_missing_branch(tmp_path, monkeypatch):
     _set_status_done(tmp_path)
 
     # 模拟分支已被删除（平台删源分支 + 本地 prune）
-    _git(tmp_path, "worktree", "remove", "--force", ".worktrees/feat-001-income-module")
-    _git(tmp_path, "branch", "-D", "feature/001-income-module")
+    _git(tmp_path, "worktree", "remove", "--force", ".worktrees/feat-001-example-feature")
+    _git(tmp_path, "branch", "-D", "feature/001-example-feature")
 
     result = runner.invoke(main, ["worktree", "remove", "1"])
     assert result.exit_code == 0, result.output
-    data = load_yaml(tmp_path / ".features" / "001-income-module" / "FEATURE.yaml")
+    data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
     assert data["worktree"] is None
 
 

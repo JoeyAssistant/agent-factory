@@ -158,7 +158,7 @@ Read `<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md` for detailed issues an
      - `{Workspace}/doc/modules/<module_name>/schema.md` → 该 module 的 schema（业务数据结构定义）
      - `{Workspace}/doc/modules/<module_name>/persistence.md` → 该 module 存储方案
      - `{Workspace}/doc/modules/<module_name>/api.md` → 该 module 对外接口契约、流程与配置
-     - `{Workspace}/doc/modules/<module_name>/cli.md` → CLI 契约（仅暴露 CLI 的模块；实现 `cli.py` 时按此写 click decorators + docstring）
+     - `{Workspace}/doc/modules/<module_name>/cli.md` → CLI 契约（仅暴露 CLI 的模块；实现 `cli.py` 时按此写命令入口与帮助信息）
    - **相关 backend 设计文档**（本次任务涉及 backend 时）：
      - `{Workspace}/doc/backend/README.md` → backend 总体职责、service 注册与进程级配置
      - `{Workspace}/doc/backend/<service_name>/README.md` → 对应 service 的职责、端点与依赖
@@ -167,11 +167,11 @@ Read `<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md` for detailed issues an
 3. **代码目录结构**：
 
 ```
-{Workspace}/src/modules/<module_name>/{__init__.py, models.py, *.py}
+{Workspace}/src/modules/<module_name>/{__init__.py, schema.py, *.py}
 {Workspace}/src/modules/<module_name>/cli.py     # 仅暴露 CLI 的模块才有
 {Workspace}/doc/modules/<module_name>/{schema.md, persistence.md, api.md, README.md, cli.md}
 {Workspace}/test/unit/<module_name>/
-{Workspace}/src/backend/{app.py, common/, <service_name>/}
+{Workspace}/src/backend/{app.py, <service_name>/}
 {Workspace}/doc/backend/{README.md, <service_name>/...}
 ```
 
@@ -182,15 +182,15 @@ Read `<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md` for detailed issues an
 按本次任务涉及的模块逐个实现，每个模块产出其源码：
 
 - `src/modules/<module_name>/`：对外接口（`__init__.py` 的公开符号，被 CLI / Backend / MCP / Agent 调用）+ 业务逻辑（按模块自身形态命名与拆分）
-- `src/modules/<module_name>/models.py`：dataclass + enum
+- `src/modules/<module_name>/schema.py`：dataclass + enum
 
-**暴露 CLI 的模块**额外产出 `cli.py`（click）。调用方式 `python3 src/modules/<module_name>/cli.py --help`；头部 sys.path 处理见 `design-reference.md` §CLI 调用方式。
+**暴露 CLI 的模块**额外产出 `cli.py`，作为模块能力的命令行 wrapper。主要功能与业务逻辑在 Module 中实现，CLI 负责参数解析、公开接口调用、输入输出封装与错误反馈。在 `{Workspace}` 根目录执行 `python3 -m src.modules.<module_name>.cli --help`；入口与包导入约定见 `design-reference.md` §CLI 调用方式。
 
 **Backend**（非模块）按 `doc/backend/` 实现：
 
 - 以 `doc/backend/<service_name>/openapi.*.yaml` 为 HTTP 契约，以 `api.*.md` 为实现依据
 - 只调用 module `__init__.py` 的公开符号，不访问内部实现或私有符号
-- 不承载业务逻辑；业务规则归 module
+- 主要功能与业务逻辑由 Module 实现；Backend 负责 HTTP 适配与跨 Module 流程编排
 - 不写 UT，由 QA 的 E2E 覆盖
 
 ## 5 开发原则
@@ -204,7 +204,7 @@ Read `<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md` for detailed issues an
 新增或修改数据 field 时，需同时检查以下位置：
 
 1. `doc/modules/<module_name>/schema.md` — 核对实现与契约一致；不一致时写入 violations 返回 PM，**不自行修改 doc/**
-2. `src/modules/<module_name>/models.py` — 同步 dataclass / enum 定义
+2. `src/modules/<module_name>/schema.py` — 同步 dataclass / enum 定义
 3. `cli.py` 序列化/反序列化（仅暴露 CLI 的模块）
 4. Backend 请求解析与响应序列化（涉及 HTTP 接口时，核对字段映射、类型、缺失值处理与响应结构是否符合契约）
 
@@ -310,7 +310,7 @@ except ConnectError as e:
 
 1. 确认当前分支是 `feature/<NNN>-<slug>`（`git -C <Workspace> branch --show-current`），不是基线分支
 2. `git log -1 --oneline` 确认最新 commit 是本次任务的
-3. **暴露 CLI 的模块额外检查**：执行 `python3 src/modules/<module_name>/cli.py --help` 比对 `{Workspace}/doc/modules/<module_name>/cli.md`，确认输出与契约一致（功能说明、参数、JSON I/O schema、错误码、使用示例）。不一致 → 修复 click decorators / docstring；若契约本身有误，写入 violations 返回 PM，**不自行修订 `cli.md`**
+3. **暴露 CLI 的模块额外检查**：在 `{Workspace}` 根目录执行 `python3 -m src.modules.<module_name>.cli --help`，比对 `{Workspace}/doc/modules/<module_name>/cli.md`，确认输出与契约一致（功能说明、参数、JSON I/O schema、错误码、使用示例）。不一致 → 修复命令定义或帮助信息；若契约本身有误，写入 violations 返回 PM，**不自行修订 `cli.md`**
 4. **改动文件静态检查**：对本次改动的 `.py` 文件执行 `python3 -m pyflakes <文件>`，`imported but unused` 与 `undefined name` 必须为 0，不为 0 先修再提交。字符串注解、`TYPE_CHECKING` 块里的名字同样受检。结果填入 §2.2 的 `static_check` 字段
 5. **提交范围核对**：执行 `git -C <Workspace> show HEAD`，确认提交文件与改动内容属于本次任务范围
 
@@ -426,7 +426,7 @@ QA round N: <问题编号列表>；<修复内容>
   - 核心逻辑路径必须覆盖（正常路径 + 异常路径）
   - 关键的数据转换路径必须覆盖（如 dict ↔ dataclass 转换、JSON 序列化/反序列化）
 - **测试文件组织**:
-  - 按模块创建子目录，以被测源文件为粒度命名: `{Workspace}/test/unit/<module_name>/test_<filename>.py`（如 `{Workspace}/test/unit/cli/test_assets.py`、`{Workspace}/test/unit/agent/test_agent.py`）
+  - 按模块创建子目录，以被测源文件为粒度命名: `{Workspace}/test/unit/<module_name>/test_<filename>.py`
   - 当单个测试文件超过 300 行时，按功能进一步拆分
   - `{Workspace}/test/conftest.py`: UT 通用共享 fixture（如临时数据文件、通用测试数据）
 

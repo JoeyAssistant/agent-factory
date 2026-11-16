@@ -222,7 +222,6 @@ project-root/
       <module_name>/
     backend/
       app.py
-      common/
       <service_name>/
     frontend/
     skill/
@@ -287,7 +286,7 @@ PM 工作流 YAML 文件的 schema 定义在 `agent_factory/schema/` 目录：
 | `agent_factory/schema/issue.py` | Issue 模型 |
 | `agent_factory/schema/index.py` | FeatureIndex / IssueIndex 模型 |
 | `agent_factory/schema/validate.py` | YAML 校验 CLI |
-| `agent_factory/schema/examples/` | 5 个示例 YAML 文件 |
+| `agent_factory/schema/examples/` | 4 个通用示例 YAML 文件 |
 
 校验单个文件：
 

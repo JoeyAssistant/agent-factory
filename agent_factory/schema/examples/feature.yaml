@@ -1,43 +1,33 @@
-# agent_factory/schema/examples/feature.yaml
+# 通用格式示例；使用时替换占位内容并核实项目实际入口。
 id: 1
-title: 001-income-module
-user_input: |
-  用户原话："我想记收入，现在只有支出模块，月底看不到净收支。"
-
-summary: 支持收入录入与按月汇总，解决月底看不到净收支的问题
+title: 001-example-feature
+user_input: "<用户原始需求描述>"
+summary: "支持<功能>，解决<问题>"
 
 background:
-  pain_point: |
-    现有 expense 模块只记支出，无法看到完整财务画像。
-    月底复盘时收入数据散落在多个银行/支付宝/工资单里。
-  benefit: |
-    集中记录收入流水，与支出模块联合分析月度净收支。
+  pain_point: "<当前问题、使用场景与影响>"
+  benefit: "<完成后用户获得的能力或减少的成本>"
 
 spec:
-  income:
+  example_module:
     functions:
-      - 录入收入（单条/批量，支持 JSON 输入）
-      - 按月查询收入
+      - "<触发条件、系统行为与可观察结果>"
 
 e2e_test_cases:
-  - name: 录入并查询
-    precondition: data/income.json 为空数组
+  - name: "<验收场景名称>"
+    precondition: "<可构造和核验的前置条件>"
     inputs:
-      amount: 5000
-      date: 2026-08-08
+      input_field: "<符合项目接口契约的输入值>"
     steps:
-      - "python3 cli/income.py add --type salary --amount 5000 --date 2026-08-08"
-      - "python3 cli/income.py list --month 2026-08"
+      - "<通过项目真实 CLI、HTTP 或页面入口执行操作>"
     observations:
-      - check: "list 输出"
-        expect: "含 amount=5000、type=salary 的条目"
+      - check: "<需要观测的输出、状态或持久化结果>"
+        expect: "<依据已确认规格确定的预期结果>"
     cleanup:
-      - "python3 cli/income.py delete --month 2026-08 --type salary（或恢复 data/income.json 为执行前的空数组）"
-      - "rm -f /tmp/qa-income-*.json"
+      - "<删除本次测试产物并恢复前置状态>"
 
 deploy:
-  - "prod 的 config/income.yaml 新增 income.categories 配置项，写入后重启服务，确认 /api/income/categories 返回新分类"
-  - "迁移 data/income.json 旧格式（amount 为字符串）到新格式（amount 为数字），迁移后核对条目数一致"
+  - "<需要执行的部署操作及完成判据；无需部署时使用空列表>"
 
 subagent_runs:
   - id: 1

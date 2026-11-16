@@ -142,20 +142,6 @@ Workspace: <主仓根目录>
 - 不写证据、`file:line`、推理过程——这些进 `analysis`
 - 不写修复方案——那是 `fix_plan.permanent_fix`
 
-合格示例：
-
-```
-RMP 诊断任务的 running 状态只落在任务文件里，服务重启后没有任何代码重新扫描该目录，
-任务因此永久停留在 running。重启在 prod 是常态操作，每重启一次就可能留下僵尸记录。
-```
-
-不合格示例（文件路径开头、无结论）：
-
-```
-src/modules/rmp_diagnosis_v2/service.py:101 在创建任务时写入 status=RUNNING，
-backend/server/routes/rmp.py:798 用 asyncio.create_task 启动 …
-```
-
 ### analysis
 
 可选。每项是一步分析，顺序即推理顺序；被排除的假设也作为一步写入。该字段供 agent 使用，默认不展示给人。
@@ -176,11 +162,11 @@ backend/server/routes/rmp.py:798 用 asyncio.create_task 启动 …
 
 ```yaml
 - step: 1
-  claim: 任务创建时即写入 status=running，此时尚无诊断结果
+  claim: <由该步骤证据直接支持的断言>
   type: code
-  locator: src/modules/rmp_diagnosis_v2/service.py:101 @ 16b947d5
+  locator: "<代码路径>:<行号> @ <commit SHA>"
   snippet: |
-    status=DiagnosisStatus.RUNNING,
+    <定位处的原文片段>
 ```
 
 ### log_gap
@@ -202,21 +188,6 @@ backend/server/routes/rmp.py:798 用 asyncio.create_task 启动 …
 - 不写函数名、SQL、文件路径、行号——这些进 `analysis`
 - 非性能类问题不带耗时，只标正常 / 异常
 
-示例：
-
-```
-用户点击任务列表后，系统依次做了四步：
-① 页面骨架、登录态、静态资源加载        ~0.1s     正常
-② 请求筛选下拉框选项
-   ├─ 项目列表                          0.98s     正常
-   └─ 错误分类选项                      12.50s    异常 ← 问题点
-③ 选项返回后才请求表格数据              70ms      正常
-④ 表格渲染显示                          ~50ms     正常
-
-问题点在②的「错误分类选项」：它是筛选下拉框候选值，不是首屏必需内容，
-却被排在表格渲染之前，因此这 12.4 秒全额暴露为用户可见的「加载中…」。
-```
-
 ### fix_plan
 
 分两档，各自独立可拍板；均只给方向，不写实现细节（文件 / 函数 / 行号）。
@@ -225,33 +196,6 @@ backend/server/routes/rmp.py:798 用 asyncio.create_task 启动 …
 - `permanent_fix`：根治方案，必填。写清方向 / 关键改动点 / 不做 / 上线门槛
 
 写止血方案时必须写明「不解决什么」：只写怎么让用户看不见症状，不能当成根治方案交付。
-
-合格示例：
-
-```
-方向：把「在途」从隐式推断改为显式状态。
-
-关键改动点：
-- 任务状态增加「已中断」
-- 启动时扫描残留的运行中任务并置为已中断
-- 异常统一落终态，不再只记日志
-
-不做：不自动重跑。重启后续跑会重复预约台架、重复占用车辆 VPN，且执行上下文已丢失。
-```
-
-被否方案示例：
-
-```
-- 自动重跑：重复预约台架与占用 VPN，且执行上下文已丢失
-```
-
-不合格（写实现细节或空话）：
-
-```
-- 文件：src/backend/server/routes/rmp.py
-- 函数：_run_diagnosis_v2_task (L798)
-建议加校验，考虑异常处理
-```
 
 ## 5 严重度定义
 

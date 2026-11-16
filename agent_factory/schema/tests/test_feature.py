@@ -87,16 +87,16 @@ def test_e2e_test_case_extra_forbidden():
 def _valid_feature_kwargs():
     return dict(
         id=1,
-        title="001-income-module",
-        user_input="用户原话：收入管理",
+        title="001-example-feature",
+        user_input="用户原话：示例功能",
     )
 
 
 def test_feature_minimal_valid():
     feature = Feature(**_valid_feature_kwargs())
     assert feature.id == 1
-    assert feature.title == "001-income-module"
-    assert feature.user_input == "用户原话：收入管理"
+    assert feature.title == "001-example-feature"
+    assert feature.user_input == "用户原话：示例功能"
     assert feature.background is None
     assert feature.spec == {}
     assert feature.e2e_test_cases == []
@@ -140,7 +140,7 @@ def test_feature_with_full_structure():
     kw = _valid_feature_kwargs()
     kw["background"] = Background(pain_point="痛点描述", benefit="收益描述")
     kw["spec"] = {
-        "income": ModuleSpec(functions=["录入"]),
+        "example_module": ModuleSpec(functions=["录入"]),
         "report": ModuleSpec(functions=["汇总"]),
     }
     kw["e2e_test_cases"] = [
@@ -151,7 +151,7 @@ def test_feature_with_full_structure():
     assert feature.background is not None
     assert feature.background.pain_point == "痛点描述"
     assert len(feature.spec) == 2
-    assert "income" in feature.spec
+    assert "example_module" in feature.spec
     assert "report" in feature.spec
     assert len(feature.e2e_test_cases) == 2
 

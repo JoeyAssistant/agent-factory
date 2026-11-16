@@ -88,7 +88,7 @@ def new(feature_id: int, base: str) -> None:
         ), err=True)
         sys.exit(1)
 
-    dir_name = feature_dir.name  # e.g. 002-income-module
+    dir_name = feature_dir.name  # e.g. 002-example-feature
     name = f"feat-{dir_name}"
     branch = f"feature/{dir_name}"
     path = Path(WORKTREES_DIR) / name

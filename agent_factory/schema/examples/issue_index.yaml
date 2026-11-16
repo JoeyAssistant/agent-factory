@@ -1,10 +1,9 @@
-# agent_factory/schema/examples/issue_index.yaml
 issues:
   - id: 1
-    title: 001-login-crash
+    title: 001-example-issue
     status: closed
     priority: P1
   - id: 2
-    title: 002-expense-filter
+    title: 002-example-issue
     status: open
     priority: P2

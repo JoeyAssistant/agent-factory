@@ -17,28 +17,28 @@ def test_feature_new_creates_files(tmp_path, monkeypatch):
     runner = CliRunner()
     result = runner.invoke(main, [
         "feature", "new",
-        "--title", "收入管理",
-        "--slug", "income-module",
-        "--user-input", "用户原话：我想记收入",
+        "--title", "示例功能",
+        "--slug", "example-feature",
+        "--user-input", "用户原话：我需要新增示例功能",
         "--priority", "P1",
     ])
     assert result.exit_code == 0, result.output
     assert "Created feature 1" in result.output
-    assert "001-income-module" in result.output
+    assert "001-example-feature" in result.output
 
     # FEATURE.yaml created with slug-named directory
-    feat = tmp_path / ".features" / "001-income-module" / "FEATURE.yaml"
+    feat = tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml"
     assert feat.exists()
     data = load_yaml(feat)
     assert data["id"] == 1
-    assert data["title"] == "001-income-module"
-    assert data["user_input"] == "用户原话：我想记收入"
+    assert data["title"] == "001-example-feature"
+    assert data["user_input"] == "用户原话：我需要新增示例功能"
 
     # Index updated
     idx = load_yaml(tmp_path / ".features" / "index.yaml")
     assert len(idx["features"]) == 1
     assert idx["features"][0]["id"] == 1
-    assert idx["features"][0]["title"] == "001-income-module"
+    assert idx["features"][0]["title"] == "001-example-feature"
     assert idx["features"][0]["status"] == "draft"
     assert idx["features"][0]["priority"] == "P1"
 
@@ -108,15 +108,15 @@ def test_feature_new_with_summary(tmp_path, monkeypatch):
     runner = CliRunner()
     result = runner.invoke(main, [
         "feature", "new",
-        "--title", "收入管理",
-        "--slug", "income-module",
-        "--user-input", "用户原话：我想记收入",
-        "--summary", "解决看不到净收支的问题，新增收入模块，方案是录入+按月汇总",
+        "--title", "示例功能",
+        "--slug", "example-feature",
+        "--user-input", "用户原话：我需要新增示例功能",
+        "--summary", "解决现有功能缺失的问题，新增示例功能，方案是提供录入与查询",
     ])
     assert result.exit_code == 0, result.output
 
-    data = load_yaml(tmp_path / ".features" / "001-income-module" / "FEATURE.yaml")
-    assert data["summary"] == "解决看不到净收支的问题，新增收入模块，方案是录入+按月汇总"
+    data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
+    assert data["summary"] == "解决现有功能缺失的问题，新增示例功能，方案是提供录入与查询"
 
 
 def test_feature_new_without_summary_is_unchanged(tmp_path, monkeypatch):
@@ -169,13 +169,13 @@ def test_feature_set_summary(tmp_path, monkeypatch):
     runner = CliRunner()
     result = runner.invoke(main, [
         "feature", "set", "1", "summary",
-        "解决看不到净收支的问题，新增收入模块，方案是录入+按月汇总",
+        "解决现有功能缺失的问题，新增示例功能，方案是提供录入与查询",
     ])
     assert result.exit_code == 0, result.output
     assert "Updated feature 1" in result.output
 
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["summary"] == "解决看不到净收支的问题，新增收入模块，方案是录入+按月汇总"
+    assert feat["summary"] == "解决现有功能缺失的问题，新增示例功能，方案是提供录入与查询"
 
 
 def test_feature_set_background_sub(tmp_path, monkeypatch):
@@ -184,12 +184,12 @@ def test_feature_set_background_sub(tmp_path, monkeypatch):
 
     runner = CliRunner()
     result = runner.invoke(main, [
-        "feature", "set", "1", "background.pain_point", "现有系统无法记收入",
+        "feature", "set", "1", "background.pain_point", "现有系统缺少示例功能",
     ])
     assert result.exit_code == 0, result.output
 
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["background"]["pain_point"] == "现有系统无法记收入"
+    assert feat["background"]["pain_point"] == "现有系统缺少示例功能"
 
 
 def test_feature_set_background_whole(tmp_path, monkeypatch):
@@ -214,32 +214,32 @@ def test_feature_set_spec_module_upsert(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
 
-    spec_file = tmp_path / "income.yaml"
+    spec_file = tmp_path / "example_module.yaml"
     spec_file.write_text(yaml.safe_dump({
-        "functions": ["录入收入", "查询收入"],
+        "functions": ["录入数据", "查询数据"],
     }))
 
     runner = CliRunner()
     result = runner.invoke(main, [
-        "feature", "set", "1", "spec.income", "--file", str(spec_file),
+        "feature", "set", "1", "spec.example_module", "--file", str(spec_file),
     ])
     assert result.exit_code == 0, result.output
 
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert "income" in feat["spec"]
-    assert feat["spec"]["income"]["functions"] == ["录入收入", "查询收入"]
+    assert "example_module" in feat["spec"]
+    assert feat["spec"]["example_module"]["functions"] == ["录入数据", "查询数据"]
 
     # Upsert: write again with different content
-    spec_file2 = tmp_path / "income2.yaml"
+    spec_file2 = tmp_path / "example_module2.yaml"
     spec_file2.write_text(yaml.safe_dump({
         "functions": ["仅录入"],
     }))
     result = runner.invoke(main, [
-        "feature", "set", "1", "spec.income", "--file", str(spec_file2),
+        "feature", "set", "1", "spec.example_module", "--file", str(spec_file2),
     ])
     assert result.exit_code == 0, result.output
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["spec"]["income"]["functions"] == ["仅录入"]
+    assert feat["spec"]["example_module"]["functions"] == ["仅录入"]
 
 
 def test_feature_set_spec_module_remove(tmp_path, monkeypatch):
@@ -248,12 +248,12 @@ def test_feature_set_spec_module_remove(tmp_path, monkeypatch):
 
     runner = CliRunner()
     result = runner.invoke(main, [
-        "feature", "set", "1", "spec.income", "--remove",
+        "feature", "set", "1", "spec.example_module", "--remove",
     ])
     assert result.exit_code == 0, result.output
 
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert "income" not in feat["spec"]
+    assert "example_module" not in feat["spec"]
 
 
 def test_feature_set_spec_module_remove_nonexistent(tmp_path, monkeypatch):
@@ -413,7 +413,7 @@ def test_feature_set_deploy_requires_file(tmp_path, monkeypatch):
 
 
 def test_feature_set_spec_field_level_rejected(tmp_path, monkeypatch):
-    """Field-level spec paths like spec.income.functions are NOT supported."""
+    """Field-level spec paths like spec.example_module.functions are NOT supported."""
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
 
@@ -421,7 +421,7 @@ def test_feature_set_spec_field_level_rejected(tmp_path, monkeypatch):
     f = tmp_path / "x.yaml"
     f.write_text("x")
     result = runner.invoke(main, [
-        "feature", "set", "1", "spec.income.functions", "--file", str(f),
+        "feature", "set", "1", "spec.example_module.functions", "--file", str(f),
     ])
     assert result.exit_code == 4
 
@@ -461,12 +461,12 @@ def _setup_feature(tmp_path):
 
 
 def _setup_feature_with_spec(tmp_path):
-    """Helper: create feature with spec.income already present."""
+    """Helper: create feature with spec.example_module already present."""
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
     data["spec"] = {
-        "income": {"functions": ["录入"]}
+        "example_module": {"functions": ["录入"]}
     }
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
@@ -487,13 +487,13 @@ def test_feature_show_renders_summary(tmp_path, monkeypatch):
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["summary"] = "解决看不到净收支的问题，新增收入模块"
+    data["summary"] = "解决现有功能缺失的问题，新增示例功能"
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
     runner = CliRunner()
     result = runner.invoke(main, ["feature", "show", "1"])
     assert result.exit_code == 0, result.output
-    assert "**Summary**: 解决看不到净收支的问题，新增收入模块" in result.output
+    assert "**Summary**: 解决现有功能缺失的问题，新增示例功能" in result.output
 
 
 def test_feature_show_renders_new_structure(tmp_path, monkeypatch):
@@ -507,7 +507,7 @@ def test_feature_show_renders_new_structure(tmp_path, monkeypatch):
     assert "## Background" in result.output
     assert "痛点" in result.output
     assert "收益" in result.output
-    assert "## Spec — income" in result.output
+    assert "## Spec — example_module" in result.output
     assert "## E2E Test Cases" in result.output
     assert "t1" in result.output
     assert "observations" in result.output
@@ -562,13 +562,13 @@ def test_feature_list_table_includes_summary(tmp_path, monkeypatch):
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["summary"] = "解决看不到净收支的问题"
+    data["summary"] = "解决现有功能缺失的问题"
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
     runner = CliRunner()
     result = runner.invoke(main, ["feature", "list"])
     assert result.exit_code == 0, result.output
-    assert "解决看不到净收支的问题" in result.output
+    assert "解决现有功能缺失的问题" in result.output
 
 
 def test_feature_list_json_includes_summary(tmp_path, monkeypatch):
@@ -576,7 +576,7 @@ def test_feature_list_json_includes_summary(tmp_path, monkeypatch):
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["summary"] = "解决看不到净收支的问题"
+    data["summary"] = "解决现有功能缺失的问题"
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
     runner = CliRunner()
@@ -584,7 +584,7 @@ def test_feature_list_json_includes_summary(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     import json
     rows = json.loads(result.output)
-    assert rows[0]["summary"] == "解决看不到净收支的问题"
+    assert rows[0]["summary"] == "解决现有功能缺失的问题"
 
 
 def test_feature_list_filter_by_status(tmp_path, monkeypatch):
@@ -639,7 +639,7 @@ def test_feature_transition_designing_to_approved_requires_spec_only(tmp_path, m
     # Add spec module only (no e2e_test_cases)
     spec_file = tmp_path / "m.yaml"
     spec_file.write_text(yaml.safe_dump({"functions": ["录入"]}))
-    runner.invoke(main, ["feature", "set", "1", "spec.income", "--file", str(spec_file)])
+    runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
     # e2e_test_cases 为空也应能进入 approved
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
@@ -656,7 +656,7 @@ def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, mon
 
     spec_file = tmp_path / "m.yaml"
     spec_file.write_text(yaml.safe_dump({"functions": ["录入"]}))
-    runner.invoke(main, ["feature", "set", "1", "spec.income", "--file", str(spec_file)])
+    runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
     # 历史/手写数据：用例缺少 cleanup
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
@@ -761,7 +761,7 @@ def _setup_feature_with_spec_and_cases(tmp_path):
     _setup_feature_with_background(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["spec"] = {"income": {"functions": ["录入"]}}
+    data["spec"] = {"example_module": {"functions": ["录入"]}}
     data["e2e_test_cases"] = [{"name": "t1", "precondition": "p", "inputs": {}, "steps": ["s"], "observations": [{"check": "obs", "expect": "e"}], "cleanup": ["rm -f /tmp/qa-t1"]}]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 

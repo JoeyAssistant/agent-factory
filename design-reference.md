@@ -8,120 +8,182 @@
 ```mermaid
 graph TD
     User("👤 User")
-    WebUI["Web UI<br/>(chat Bot)"]
-    Claude["Claude Code<br/>(CLI 工具)"]
+    UI["UI Layer"]
+    AgentCLI["claude code/codex/opencode CLI"]
     Backend["Backend<br/>(HTTP)"]
-    Agent["Agent<br/>(SDK)"]
-    McpServer["MCP Server<br/>(stdio/sse/http/mcpb)"]
-    CLI["CLI Wrapper<br/>(click)"]
-    SrcModules["src/modules/&lt;module_name&gt;/<br/>(业务逻辑 + models) × N"]
+    CLI["CLI"]
+    SrcModules["src/modules/&lt;module_name&gt;/<br/>(业务逻辑 + schema.py) × N"]
     Data[("Data<br/>(JSON / database)")]
 
-    User <--> WebUI
-    User <--> Claude
-    WebUI <--> Backend
-    Backend <--> Agent
+    User <--> UI
+    User <--> AgentCLI
+    UI <--> Backend
     Backend --> SrcModules
-    Agent --> SrcModules
-    Claude <--> CLI
+    AgentCLI <--> CLI
     CLI --> SrcModules
-    Claude <--> McpServer
-    McpServer --> SrcModules
     SrcModules <--> Data
 ```
 
 ### 1.1 Module Layer
 
-**模块是 agent 系统的功能单元，提供一个独立的功能或服务。** 一个模块由以下要件构成：
+#### 1.1.1 定位与边界
+
+- 模块是系统的功能单元，提供独立的业务功能或服务。
+- Module 承载业务逻辑、业务数据结构与数据读写，通过公开接口向 CLI、Backend 等调用方提供业务能力。
+
+#### 1.1.2 设计原则
+
+- **职责清晰**：按独立业务能力划分模块，在模块 `README.md` 中明确功能、职责与依赖关系。
+- **公开接口协作**：其他层及其他模块通过本模块 `__init__.py` 的公开符号调用能力，不访问内部实现或私有符号。
+- **数据结构与接口一致**：业务数据结构以本模块 `schema.md` 为准，`api.md` 的接口定义、`schema.py` 与调用方使用的数据结构保持一致；具体规则见第 4 章。
+
+#### 1.1.3 代码与文档约定
+
+一个模块由以下要件构成：
 
 | # | 要件 | 路径 | 条件 |
 |---|------|------|------|
 | 1 | 独立源码 | `src/modules/<module_name>/` | 所有模块 |
 | 2 | 独立文档 | `doc/modules/<module_name>/` | 所有模块 |
 | 3 | 独立单元测试 | `test/unit/<module_name>/` | 所有模块 |
-| 4 | 独立 CLI | `src/modules/<module_name>/cli.py`（单文件） | 仅暴露 CLI 的模块 |
 
-**命名**：`<module_name>` 统一使用下划线（`module_name`），四处路径同名。
+**命名**：`<module_name>` 统一使用下划线（`module_name`），三处路径同名。
 
-**判别**：`modules/` 之内的是模块（`src/modules/<module_name>/`、`doc/modules/<module_name>/`）；其余目录不是模块（`src/` 下 `backend` / `frontend` / `skill` / `mcp`，`doc/` 下与 src 同名的非模块目录）。
+代码与文档目录结构见第 3 章；各模块文档的章节要求见第 4 章。
 
 ### 1.2 CLI Layer
 
-#### 1.2.1 CLI 设计原则
-- **`--help as doc`**：CLI 命令文档通过 `python3 {Root}/src/modules/<module_name>/cli.py --help` 运行时输出获得（运行期产出），包含：
-    - **功能说明**：脚本用途、内部实现原理
-    - **输入说明**：参数、选项、结构化输入格式
-    - **输出说明**：成功/失败响应结构、错误码定义
-    - **使用示例**：典型调用场景
-- **设计期契约在 `doc/modules/<module_name>/cli.md`**：暴露 CLI 的模块，设计期写 `cli.md`，含每个命令的 JSON I/O schema、错误码、使用示例，作为 developer 实现 `cli.py` 的契约。developer 实现完成后，`cli.md` 与 `--help` 输出应一致（QA 验收时机械比对）
-- data-oriented：CLI 以数据为中心，提供 `data layer` 数据相关的操作，如查询、修改、新增、删除等，command 与入参设计保持精简，避免过度设计
-- 结构化输入输出：除了常规 CLI 的 arguments/options，提供 json 格式输入全量入参，输出格式统一使用 json，方便代码或 agent 解析
-- 使用 `click` 框架
-- 使用 `dataclass` 定义 data schema
-- 默认使用 `python3`
+#### 1.2.1 定位与边界
 
-#### 1.2.2 CLI 设计归属
+- CLI 是模块能力的命令行 wrapper（封装），供用户或工具调用。
+- CLI 负责命令定义、参数解析、结构化输入输出与错误反馈。
+- 主要功能与业务逻辑在 Module 中实现；CLI 将命令输入转换为模块公开接口的调用，并将返回结果封装为命令输出。
 
-暴露 CLI 的模块，CLI 设计分布在两处：
+#### 1.2.2 设计原则
+
+- **围绕模块能力设计命令**：命令对应模块的公开能力，命令与入参设计保持精简，CLI 不新增或重复实现业务逻辑。
+- **结构化输入输出**：除了常规 CLI 的 arguments/options，提供 JSON 格式输入全量入参，输出格式统一使用 JSON，方便代码或 agent 解析。
+- **帮助信息完整**：通过 `--help` 提供命令的功能、输入、输出与使用示例。
+- **契约一致**：`cli.md` 是 developer 实现 `cli.py` 的设计契约，完成后 `--help` 输出应与 `cli.md` 一致，QA 验收时机械比对。
+
+#### 1.2.3 代码与文档约定
+
+##### 1.2.3.1 设计文档与帮助输出
+
+仅暴露 CLI 的模块提供 `src/modules/<module_name>/cli.py`（单文件 wrapper），`<module_name>` 与所属模块同名。设计文档与实现按以下位置组织：
 
 | 阶段 | 文件 | 内容 |
 |------|------|------|
 | `designing`（设计） | `doc/modules/<module_name>/cli.md` | 命令清单（产品级，要做哪些命令）+ 每命令的详细 JSON I/O schema、错误码、使用示例（设计期契约） |
-| `implementing`（developer 实现） | `src/modules/<module_name>/cli.py` docstring + click decorators → 运行时 `--help` | 实现 `cli.py`，运行 `--help` 输出应与 `cli.md` 一致 |
+| `implementing`（developer 实现） | `src/modules/<module_name>/cli.py` → 运行时 `--help` | 实现命令入口与帮助信息，运行 `--help` 输出应与 `cli.md` 一致 |
 
-产品级命令清单在讨论中与用户确定后直接写入 `cli.md`；developer 实现 `cli.py` 时按 `cli.md` 写 click decorators + docstring，`--help` 输出应与 `cli.md` 一致。
+产品级命令清单在讨论中与用户确定后直接写入 `cli.md`；developer 实现 `cli.py` 时按 `cli.md` 写命令入口与帮助信息，`--help` 输出应与 `cli.md` 一致。
 
-#### 1.2.3 CLI 调用方式
+**`--help as doc`**：在项目根目录执行 `python3 -m src.modules.<module_name>.cli --help`，通过运行时输出获得 CLI 命令文档，包含：
 
-所有 CLI 调用使用脚本方式：`python3 src/modules/<module_name>/cli.py --help`。
+- **功能说明**：脚本用途、内部实现原理
+- **输入说明**：参数、选项、结构化输入格式
+- **输出说明**：成功/失败响应结构、错误码定义
+- **使用示例**：典型调用场景
 
-`cli.py` 内部通过绝对路径 import `src` 业务逻辑：
+##### 1.2.3.2 CLI 调用方式
 
-```python
-# src/modules/<module_name>/cli.py
-from pathlib import Path
-import sys
+在项目根目录通过 Python 模块方式调用 CLI：
 
-# parents[3] = {Root}。深度由「模块定义」固定的 CLI 路径决定；CLI 路径变更需同步改此处
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from src.modules.<module_name> import <公开接口>
-# ... click 命令定义
-```
+- 查看帮助：`python3 -m src.modules.<module_name>.cli --help`
+- 执行命令：`python3 -m src.modules.<module_name>.cli <command> [args]`
 
-### 1.3 Agent Layer
+`cli.py` 在 `if __name__ == "__main__":` 分支调用命令入口函数，负责参数解析、Module 公开接口调用和输出封装。
 
-- 使用 Claude SDK (Anthropic SDK) 或 Claude Agent SDK 构建 Agent
-- **Agent 职责边界**：Agent 负责理解用户意图、编排任务流程、调用工具（执行实际业务逻辑的工具）
-- **Agent 调用模块能力的两条路径**：
-  - 经 CLI：执行 `python3 src/modules/<module_name>/cli.py <command>`（跨进程；模块未暴露 CLI 时不可用；契约见该模块的 `doc/modules/<module_name>/cli.md`）
-  - 直接 import：`from src.modules.<module_name> import ...`（同进程；`__init__.py` 的公开符号即模块对外接口，契约见该模块的 `doc/modules/<module_name>/api.md`）
-- Agent 通过模块的公开接口完成数据操作
-- 定义目标 Agent 的 system prompt，可通过 Claude Code 的 append-system-prompt 使用，也可通过 Anthropic SDK 或 Claude Agent SDK 使用，根据实际需求决定
-- 实现时可参考 `/claude-api` skill
+CLI 通过正常的包导入调用 Module 公开接口，不在 CLI 中计算目录层级或修改 `sys.path` 来解决导入问题。具体调用示例写入所属模块的 `cli.md`。
+
+### 1.3 UI Layer
+
+#### 1.3.1 定位与边界
+
+- UI 是面向用户的交互层，负责页面布局、信息展示、用户操作、界面状态与反馈。
+- Web UI 通过 Backend 的公开 HTTP 接口使用业务能力。
+
+#### 1.3.2 设计原则
+
+##### 1.3.2.1 Nielsen 可用性原则
+
+遵循 [Nielsen 十条可用性原则](https://www.nngroup.com/articles/ten-usability-heuristics/)。以下为中文转述，并结合本工作流的交互要求；按需求场景检查适用项。
+
+1. **系统状态可见**：及时、清晰地告知用户当前状态和操作结果，让用户知道系统正在处理什么、是否需要自己采取行动。需要用户输入、操作、选择、确认或反馈时，明确所需内容，并提供清晰的操作入口。
+2. **系统与现实世界匹配**：使用用户熟悉的语言、概念和表达方式，按符合现实习惯的顺序组织信息与操作。
+3. **用户控制与自由**：提供清晰的取消、返回或退出入口；适用时支持撤销和重做，让用户掌控操作流程。
+4. **一致性与标准**：同一概念使用同一名称，同类控件与操作的含义和行为保持一致，遵循用户熟悉的平台与交互惯例。
+5. **错误预防**：通过明确的输入要求、约束和校验减少出错；对可能造成损失或难以恢复的操作，提供适当的确认或撤销机制。
+6. **识别优于回忆**：让操作入口、选项和使用所需信息可见或容易获取，减少用户记忆和跨页面回忆的负担。
+7. **灵活性与使用效率**：兼顾新用户和熟练用户的需要，在适用场景为高频操作提供快捷方式，允许用户调整操作方式以提高效率。
+8. **美观与简洁设计**：保持信息层次清晰，优先呈现完成目标所需的内容，次要信息按需提供，减少无关信息对用户注意力的干扰。
+9. **帮助用户识别、诊断和恢复错误**：用用户能理解的语言说明错误和已知原因，提供可行的解决或恢复方式。输入错误时，保留仍有效的内容，帮助用户修正出错部分。
+10. **帮助与文档**：必要的帮助与说明应容易查找，围绕用户要完成的操作，提供简明、具体的步骤。
+
+##### 1.3.2.2 从用户需求出发，把复杂留给系统
+
+理解用户目标和使用场景，由系统承担复杂处理，为用户提供清晰的操作流程和反馈，减少不必要的步骤与理解负担。
+
+来源：[GOV.UK 设计原则](https://www.gov.uk/guidance/government-design-principles)第 1 条「Start with user needs」与第 4 条「Do the hard work to make it simple」。
+
+##### 1.3.2.3 数据表达准确
+
+- 呈现数值、统计或分析结果时，说明适用的单位、统计范围、时间窗口、分母及空值含义；区分零值、缺失数据与获取失败。
+- 按阅读和比较需要选择合适的表格或图表；聚合或截断内容时说明范围，并按需提供明细或数据来源，帮助用户理解和核对结果。
+
+参考：[Government Analysis Function 数据可视化指南](https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-charts/)；统计口径与缺失值表达等要求为实践经验的通用化补充。
+
+##### 1.3.2.4 布局适应
+
+- Web UI 优先使用项目已有布局组件或 Flexbox、CSS Grid 等布局方式：Flexbox 适合单方向的排列与空间分配，Grid 适合行列布局。
+- 结合弹性尺寸与按需设置的媒体查询，使布局随窗口或容器空间调整；根据内容与操作的实际需要确定断点，调整排列方向、列数和控件布局。
+- 在项目支持的窗口尺寸与实际内容长度下，保持内容可读、控件可用，避免遮挡或溢出影响阅读与操作。
+
+参考：[MDN CSS 布局与响应式设计](https://developer.mozilla.org/en-US/curriculum/core/css-layout/)。
+
+#### 1.3.3 代码与文档约定
+
+- **代码组织**：基于 feature worktree 中的真实项目前端修改，沿用项目已有目录、路由、组件和样式约定；参考目录见第 3 章。重复出现的界面问题优先通过共享组件解决。
+- **规格与用例**：页面需求写入 `FEATURE.yaml` 的 `spec` 中 `frontend` 对应条目，描述页面入口、用户操作、展示内容、状态反馈与可观察结果；验收场景写入 `e2e_test_cases`。页面/UI 契约不在 `doc/` 中重复维护，Backend 与 Module 规格分别描述接口能力和业务行为。
+- **所见即所得**：以用户确认的实际页面与交互效果作为实现依据，最终的布局、控件、操作流程与状态反馈保持一致；需要改变时，先展示修改后的实际效果，经用户确认后更新对应规格。
+- **验收与证据**：PM 自查和 QA 独立验收使用本节适用的设计原则，对照规格与用户确认效果，在真实浏览器中验证。`QA-REPORT.md` 及其引用的截图、录屏等证据存放在主仓 `.features/<NNN>-<name>/`，关联验收用例与本轮 commit SHA。
 
 ### 1.4 Backend Layer
 
 #### 1.4.1 定位与边界
 
-- Backend 是 HTTP 适配与编排层
-- 对外暴露 HTTP/REST 服务
-- 对内负责请求解析、参数校验、鉴权、限流、响应封装，以及跨 module 的流程编排
-- 不承载业务逻辑；业务规则与数据结构归 module
-- 直接 import `src/modules/<module_name>/` 的公开接口，不经过 CLI
-- 不访问 module 内部实现或私有符号
+- Backend 是 HTTP 适配与编排层，对外提供 HTTP/REST 接口。
+- Backend 负责请求解析、参数校验、鉴权、限流、响应封装，以及跨 Module 的流程编排。
+- 主要功能、业务逻辑与业务数据结构由 Module 实现；Backend 通过 Module 的公开接口完成请求处理与流程编排。
+- **Service**：Backend 内部围绕明确的功能职责组织的一组 HTTP 接口及其请求处理流程。它通过一个或多个 Module 的公开接口完成处理，源码与设计文档按 Service 组织。Service 与 Module 不要求一一对应，同一 Module 可以被多个 Service 使用。
 
-#### 1.4.2 service 划分
+#### 1.4.2 设计原则
 
-- Backend service 是 backend 进程内、围绕同一核心业务实体及其生命周期、面向同一类消费者的一组 HTTP 端点与编排逻辑所构成的业务设计单元——它只编排 module 的公开接口、不承载业务能力，以 `src/backend/<service_name>/` 与 `doc/backend/<service_name>/` 同名目录承载，是设计、实现与验收的最小边界。
-- 判据：同一核心 entity + 同一生命周期 + 同一消费场景；至少具备独立 API 面或独立编排流程之一
-- 命名 `snake_case`；`src/backend/<service_name>/` 与 `doc/backend/<service_name>/` 同名
-- 一个进程内聚合多个 service；注册表写在 `doc/backend/README.md`
+- **公开接口调用**：直接 import Module `__init__.py` 的公开符号，不经过 CLI，不访问内部实现或私有符号。
+- **按功能职责划分 Service**：职责相关、接口和处理流程紧密关联的功能组织在同一个 Service 中；职责明显不同的功能分别组织。业务对象、生命周期和调用场景作为划分参考。
+- **契约一致**：请求、响应与状态码以对应 Service 的 OpenAPI 文档为准，处理流程以 API 说明文档为依据；调用 Module 时遵循其公开接口契约。
+
+#### 1.4.3 代码与文档约定
+
+| 内容 | 路径 | 说明 |
+|------|------|------|
+| 进程入口 | `src/backend/app.py` | 注册各 Service 的路由 |
+| Service 源码 | `src/backend/<service_name>/` | HTTP 端点与编排逻辑，内部文件按实际需要组织 |
+| Backend 总览 | `doc/backend/README.md` | Service 注册表、启动与路由、进程级配置 |
+| Service 文档 | `doc/backend/<service_name>/` | 职责、HTTP 契约与 API 实现说明 |
+
+- **命名**：`<service_name>` 使用 `snake_case`，源码与文档目录同名。
+- **进程组织**：一个 Backend 进程内聚合多个 Service，新增、删除或重命名 Service 时同步 `doc/backend/README.md` 的注册表。
+- **文档依据**：`openapi.external.yaml` / `openapi.internal.yaml` 定义 HTTP 契约，对应的 `api.external.md` / `api.internal.md` 描述处理流程；按实际端点范围产出。
+
+完整目录结构见第 3 章；Backend 文档的章节要求见第 5 章。
 
 ## 2. 文档撰写要求（全部章节适用）
 
-- **图表优先**：流程、交互、依赖关系优先用 mermaid 表达（flowchart / sequence / state）。能用图说明的不写文字；文字仅作图的补充说明
-- **聚焦核心**：文档核心是五类内容 —— 数据结构定义、数据存储方案、CLI 定义、模块边界与依赖、接口交互。其余（背景、概述、理由）保持精简
-- **术语标注**：doc/ 下所有文档提及本模块术语表中已定义的词时，用【】标注，如【OTA Dashboard】【日志分析任务】；不在术语表中的词不加【】
+- **图表优先**：流程、交互与依赖关系优先用 Mermaid 表达；数据结构、接口定义、判断条件与错误处理使用代码、表格或文字明确说明。同一信息避免重复表达，图与文字相互补充。
+- **聚焦核心**：文档重点写清职责与依赖、数据结构、持久化方案、接口与命令定义、处理流程及关键约束。内容按所属层的职责组织，背景与概述保持精简。
+- **术语标注**：文档引用所属 Module、Service 或依赖模块术语表中已定义的词时，使用其完整名称，并用【】标注；未定义的词不加【】。
 
 ## 3. 目录结构
 
@@ -131,12 +193,11 @@ from src.modules.<module_name> import <公开接口>
     modules/
       <module_name>/
         __init__.py         # 对外接口：re-export 公开符号（__all__）—— api.md 的落点
-        models.py           # 数据结构：dataclass + enum —— schema.md 的落点
+        schema.py           # 数据结构：dataclass + enum —— schema.md 的落点
         *.py                # 业务逻辑：按模块自身形态命名与拆分
-        cli.py              # 仅暴露 CLI 的模块才有：python3 src/modules/<module_name>/cli.py --help
+        cli.py              # 仅暴露 CLI 的模块才有：在项目根目录执行 python3 -m src.modules.<module_name>.cli --help
     backend/                # 非模块
       app.py                # 进程入口：路由注册
-      common/               # 跨 service 公共代码
       <service_name>/       # HTTP 端点 + 编排逻辑，按 service 自身形态拆分
     frontend/               # 非模块
     skill/                  # 非模块
@@ -161,10 +222,6 @@ from src.modules.<module_name> import <公开接口>
     unit/
       <module_name>/
 ```
-
-service 目录内部文件组织不限；`app.py` 负责把各 service 的路由注册到同一 app。
-
-设计完成后，按本节目录树产出 `doc/` 下的文件；条件见树中注释。暴露 CLI 的模块另需产出 `python3 src/modules/<module_name>/cli.py --help` 的运行时输出，且与 `cli.md` 一致。
 
 ## 4. doc/modules/<module_name>/ 章节契约
 
@@ -540,7 +597,7 @@ def <签名>:
 - 文件标题 + 一句话 backend 职责
 
 - `## 1. 目录结构` —— 本项目的 backend 代码与文档目录树：
-  - 代码：`src/backend/` 的进程入口、`common/`、各 `<service_name>/`
+  - 代码：`src/backend/` 的进程入口与各 `<service_name>/`
   - 文档：`doc/backend/` 的 `README.md` 与各 `<service_name>/`
   - 只呈现结构，不解释实现；通用结构规则见 §3，此处只写本项目实际结构
 
@@ -581,7 +638,6 @@ def <签名>:
 ```
 src/backend/
   app.py                    # 进程入口：路由注册
-  common/                   # 跨 service 公共代码
   <service_name>/           # HTTP 端点 + 编排逻辑，按 service 自身形态拆分
 
 doc/backend/
