@@ -10,7 +10,7 @@
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import FeatureStatus
 from agent_factory.schema.issue import IssueStatus
-from agent_factory.schema.feature import Background, E2ETestCase, ModuleSpec, Feature, Observation, SubagentRun, WorktreeInfo
+from agent_factory.schema.feature import Background, E2ETestCase, ModuleSpec, Feature, Observation, SpecFunction, SubagentRun, WorktreeInfo
 from agent_factory.schema.issue import (
     AnalysisItem,
     AnalysisType,
@@ -37,6 +37,7 @@ __all__ = [
     "Feature",
     "Background",
     "ModuleSpec",
+    "SpecFunction",
     "Observation",
     "E2ETestCase",
     "WorktreeInfo",

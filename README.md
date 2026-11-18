@@ -15,6 +15,7 @@ User ←→ PM (agent-pm.md, system prompt)
 
 PM 在 feature worktree 中展示真实前端，与用户逐步确认页面和交互，所见即所得；在 designing 阶段修改 doc/ 并自检，向用户展示 git diff 审核。
 implementing 阶段先由 developer 完成非前端任务，再由 PM 完成前端与接口联动；全部完成并有提交证据后进入 QA。仅前端需求由 PM 完成，仅非前端需求由 developer 完成。
+QA 先 review FEATURE.yaml 的 spec 与 E2E 一致性、覆盖性和可测性，再按 E2E 执行、按 spec 判定。规格与用例使用稳定编号，一个 E2E 可通过 spec_refs 覆盖多项规格；依据缺口交 PM，实现缺陷按职责修复。
 ```
 
 ### 多项目模式
@@ -163,6 +164,19 @@ pm() {
 > agent-factory 资产（prompt + subagents + CLI）可在任意 Claude Code 会话中使用，驱动方式不限。
 
 ## 使用
+
+### QA 验收报告
+
+在主仓执行以下命令；完整验收与报告要求见 `qa.md` §6 / §7：
+
+```bash
+# 验收开始时记录 spec / E2E 依据摘要
+agent-factory feature report basis <id>
+# 完成 QA-REPORT.md 后生成同目录 HTML，校验依据与本地引用
+agent-factory feature report render <id>
+```
+
+报告与证据位于主仓 `.features/<NNN>-<name>/`：Markdown 为内容源，HTML 展示图片和录屏，原始证据保存在 `evidence/round-<N>/`。报告按「验收结论与范围 → spec 规格覆盖 → E2E 执行结果 → 扩展检查与问题」组织。新规格使用 `{id: SPEC-001, description: ...}`，E2E 使用 `id: E2E-001` 与非空 `spec_refs`；已有文本格式保持可读，后续完善设计时由 PM 补齐编号与关联。
 
 ### 交互模式：讨论需求
 

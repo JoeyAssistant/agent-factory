@@ -33,7 +33,7 @@ def test_feature_help_points_to_single_source():
     assert "agent-pm.md" in out
     assert "唯一真源" in out
     # 命令清单由 click 自动生成（不来自 doc/feature.md），必须完整
-    for cmd in ["new", "set", "show", "list", "transition", "delete"]:
+    for cmd in ["new", "set", "show", "list", "transition", "delete", "report"]:
         assert cmd in out, f"feature help missing command: {cmd}"
 
 

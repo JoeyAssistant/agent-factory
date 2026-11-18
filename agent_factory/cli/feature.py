@@ -16,9 +16,13 @@ from pydantic import ValidationError
 from agent_factory.cli.common import (
     dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
 )
+from agent_factory.cli.report import report_group
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
-from agent_factory.schema.feature import FeatureStatus, FeatureSubagent, SubagentResult
+from agent_factory.schema.feature import (
+    FeatureStatus, FeatureSubagent, ModuleSpec, SpecFunction, SubagentResult,
+    acceptance_design_issues, e2e_design_issues,
+)
 
 
 def _feature_doc() -> str:
@@ -36,6 +40,9 @@ def _feature_doc() -> str:
 @click.group("feature", help=_feature_doc())
 def feature_group() -> None:
     """Operate feature FEATURE.yaml."""
+
+
+feature_group.add_command(report_group)
 
 
 @feature_group.command("new")
@@ -171,7 +178,7 @@ def set_field(feature_id: int, field: str, value: str | None,
     if field == "e2e_test_cases":
         if not file_path:
             click.echo(format_error("InvalidArgs",
-                "e2e_test_cases 整列表替换需 --file（yaml: list of {name, precondition, inputs, steps, observations[{check, expect}], cleanup}；cleanup 为非空步骤列表或 \"N/A\"）",
+                "e2e_test_cases 整列表替换需 --file（yaml: list of {id, spec_refs, name, precondition, inputs, steps, observations[{check, expect}], cleanup}；cleanup 为非空步骤列表或 \"N/A\"）",
                 None), err=True)
             sys.exit(4)
         _set_e2e_test_cases(feature_id, file_path); return
@@ -252,8 +259,18 @@ def _set_background_whole(feature_id: int, file_path: Path) -> None:
 
 def _spec_upsert(feature_id: int, module: str, file_path: Path) -> None:
     path, data = _load_feature(feature_id)
+    value = yaml.safe_load(file_path.read_text())
+    try:
+        module_spec = ModuleSpec.model_validate(value)
+    except ValidationError as exc:
+        click.echo(format_error("ValidationError", str(exc), str(file_path)), err=True)
+        sys.exit(1)
+    if not module_spec.functions or any(not isinstance(fn, SpecFunction) for fn in module_spec.functions):
+        click.echo(format_error("ValidationError",
+            f"spec.{module}.functions 必须是非空的 {{id, description}} 列表", str(file_path)), err=True)
+        sys.exit(1)
     spec = data.get("spec") or {}
-    spec[module] = yaml.safe_load(file_path.read_text())
+    spec[module] = value
     data["spec"] = spec
     _save(feature_id, path, data)
 
@@ -298,6 +315,16 @@ def _set_e2e_test_cases(feature_id: int, file_path: Path) -> None:
         click.echo(format_error("ValidationError", "; ".join(issues), str(file_path)), err=True)
         sys.exit(1)
     data["e2e_test_cases"] = cases
+    try:
+        feature = Feature.model_validate(data)
+    except ValidationError as exc:
+        click.echo(format_error("ValidationError", str(exc), str(path)), err=True)
+        sys.exit(1)
+    # 仅检查本次写入的用例；既有未迁移的 spec 在 approved 前补齐。
+    issues = e2e_design_issues(feature.e2e_test_cases)
+    if issues:
+        click.echo(format_error("ValidationError", "; ".join(issues), str(path)), err=True)
+        sys.exit(1)
     _save(feature_id, path, data)
 
 
@@ -476,14 +503,18 @@ def _render_feature_markdown(feature: Feature) -> str:
             if module_spec.functions:
                 lines.append("**Functions**:")
                 for i, fn in enumerate(module_spec.functions, 1):
-                    lines.append(f"{i}. {fn}")
+                    if isinstance(fn, SpecFunction):
+                        lines.append(f"{i}. **{fn.id}**: {fn.description}")
+                    else:
+                        lines.append(f"{i}. {fn}")
                 lines.append("")
     if feature.e2e_test_cases:
         lines.append("## E2E Test Cases")
         lines.append("")
         for tc in feature.e2e_test_cases:
             lines += [
-                f"### {tc.name}",
+                f"### {tc.id + ': ' if tc.id else ''}{tc.name}",
+                f"- **spec_refs**: {', '.join(tc.spec_refs) if tc.spec_refs else '未关联'}",
                 f"- **precondition**: {tc.precondition}",
                 f"- **inputs**: {json.dumps(tc.inputs, ensure_ascii=False) if tc.inputs else '-'}",
                 "",
@@ -622,6 +653,7 @@ def _validate_transition_requirements(current: FeatureStatus, target: FeatureSta
             issues.append("spec is empty（至少 1 个模块）")
         # e2e_test_cases 可为空（无 E2E 场景的需求）；非空时每条用例必须声明 cleanup
         issues.extend(_validate_e2e_cleanup(feature.e2e_test_cases))
+        issues.extend(acceptance_design_issues(feature))
     # approved→implementing: no check (decisions removed)
     return issues
 
@@ -634,7 +666,8 @@ def transition(feature_id: int, target: str) -> None:
 
     Cross-field checks:
     - draft → designing: background.pain_point + benefit must be non-empty
-    - designing → approved: spec >= 1 module（e2e_test_cases 可为空；非空时每条用例 cleanup 必填非空）
+    - designing → approved: spec >= 1 module，规格编号、用例编号与引用、步骤和断言完整
+      （e2e_test_cases 可为空；非空时每条用例 cleanup 必填非空）
     - approved → implementing: no extra check
     """
     try:

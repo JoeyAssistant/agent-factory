@@ -101,6 +101,7 @@ Read `<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md` for detailed issues an
 **你的执行步骤**（按此顺序；细节见 §7 Bug 修复流程、§9 测试设计）：
 
 1. 读取 PM 指定的主仓 QA-REPORT.md，核对本次指派的问题编号
+   - `acceptance-basis` 是规格、用例或覆盖缺口，由 PM 处理；不通过修改产品代码来满足错误用例。发现本次指派受依据冲突影响时，返回 PM 澄清。
 2. 仅修复本次指派的非前端问题
 3. Add regression tests for each fix
 4. Run tests per §9.3（迭代期跑修改模块 UT，提交前全量一次）

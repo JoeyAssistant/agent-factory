@@ -216,7 +216,7 @@ def test_feature_set_spec_module_upsert(tmp_path, monkeypatch):
 
     spec_file = tmp_path / "example_module.yaml"
     spec_file.write_text(yaml.safe_dump({
-        "functions": ["录入数据", "查询数据"],
+        "functions": [{"id": "SPEC-001", "description": "录入数据"}, {"id": "SPEC-002", "description": "查询数据"}],
     }))
 
     runner = CliRunner()
@@ -227,19 +227,19 @@ def test_feature_set_spec_module_upsert(tmp_path, monkeypatch):
 
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
     assert "example_module" in feat["spec"]
-    assert feat["spec"]["example_module"]["functions"] == ["录入数据", "查询数据"]
+    assert feat["spec"]["example_module"]["functions"] == [{"id": "SPEC-001", "description": "录入数据"}, {"id": "SPEC-002", "description": "查询数据"}]
 
     # Upsert: write again with different content
     spec_file2 = tmp_path / "example_module2.yaml"
     spec_file2.write_text(yaml.safe_dump({
-        "functions": ["仅录入"],
+        "functions": [{"id": "SPEC-001", "description": "仅录入"}],
     }))
     result = runner.invoke(main, [
         "feature", "set", "1", "spec.example_module", "--file", str(spec_file2),
     ])
     assert result.exit_code == 0, result.output
     feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["spec"]["example_module"]["functions"] == ["仅录入"]
+    assert feat["spec"]["example_module"]["functions"] == [{"id": "SPEC-001", "description": "仅录入"}]
 
 
 def test_feature_set_spec_module_remove(tmp_path, monkeypatch):
@@ -269,12 +269,12 @@ def test_feature_set_spec_module_remove_nonexistent(tmp_path, monkeypatch):
 
 def test_feature_set_e2e_test_cases(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    _setup_feature(tmp_path)
+    _setup_feature_with_spec(tmp_path)
 
     tc_file = tmp_path / "cases.yaml"
     tc_file.write_text(yaml.safe_dump([
-        {"name": "用例1", "precondition": "空", "inputs": {"project": "XYANGS_RT"}, "steps": ["触发诊断"], "observations": [{"check": "日志行", "expect": "含 xxx"}], "cleanup": ["rm -f /tmp/qa-1.json"]},
-        {"name": "用例2", "precondition": "有数据", "inputs": {}, "steps": ["查询"], "observations": [{"check": "结果", "expect": "返回列表"}], "cleanup": ["停止 backend 服务"]},
+        {"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "用例1", "precondition": "空", "inputs": {"record_name": "示例记录"}, "steps": ["新增记录"], "observations": [{"check": "结果", "expect": "新增成功"}], "cleanup": ["rm -f /tmp/qa-1.json"]},
+        {"id": "E2E-002", "spec_refs": ["SPEC-001"], "name": "用例2", "precondition": "有数据", "inputs": {}, "steps": ["查询"], "observations": [{"check": "结果", "expect": "返回列表"}], "cleanup": ["停止 backend 服务"]},
     ]))
 
     runner = CliRunner()
@@ -313,11 +313,11 @@ def test_feature_set_e2e_test_cases_requires_cleanup(tmp_path, monkeypatch):
 def test_feature_set_e2e_test_cases_accepts_na_cleanup(tmp_path, monkeypatch):
     """不需要/不涉及清理时，cleanup 允许显式写 "N/A"。"""
     monkeypatch.chdir(tmp_path)
-    _setup_feature(tmp_path)
+    _setup_feature_with_spec(tmp_path)
 
     tc_file = tmp_path / "cases.yaml"
     tc_file.write_text(yaml.safe_dump([
-        {"name": "只读查询", "precondition": "服务已启动", "steps": ["GET /health"],
+        {"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "只读查询", "precondition": "服务已启动", "steps": ["GET /health"],
          "observations": [{"check": "status", "expect": "200"}], "cleanup": "N/A"},
     ]))
 
@@ -466,7 +466,7 @@ def _setup_feature_with_spec(tmp_path):
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
     data["spec"] = {
-        "example_module": {"functions": ["录入"]}
+        "example_module": {"functions": [{"id": "SPEC-001", "description": "录入"}]}
     }
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
@@ -638,7 +638,7 @@ def test_feature_transition_designing_to_approved_requires_spec_only(tmp_path, m
 
     # Add spec module only (no e2e_test_cases)
     spec_file = tmp_path / "m.yaml"
-    spec_file.write_text(yaml.safe_dump({"functions": ["录入"]}))
+    spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
     runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
     # e2e_test_cases 为空也应能进入 approved
@@ -655,13 +655,13 @@ def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, mon
     runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
 
     spec_file = tmp_path / "m.yaml"
-    spec_file.write_text(yaml.safe_dump({"functions": ["录入"]}))
+    spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
     runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
     # 历史/手写数据：用例缺少 cleanup
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["e2e_test_cases"] = [{"name": "t1", "precondition": "p", "steps": ["s"]}]
+    data["e2e_test_cases"] = [{"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "t1", "precondition": "p", "steps": ["s"], "observations": [{"check": "结果", "expect": "保存成功"}]}]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
@@ -761,8 +761,8 @@ def _setup_feature_with_spec_and_cases(tmp_path):
     _setup_feature_with_background(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["spec"] = {"example_module": {"functions": ["录入"]}}
-    data["e2e_test_cases"] = [{"name": "t1", "precondition": "p", "inputs": {}, "steps": ["s"], "observations": [{"check": "obs", "expect": "e"}], "cleanup": ["rm -f /tmp/qa-t1"]}]
+    data["spec"] = {"example_module": {"functions": [{"id": "SPEC-001", "description": "录入"}]}}
+    data["e2e_test_cases"] = [{"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "t1", "precondition": "p", "inputs": {}, "steps": ["s"], "observations": [{"check": "obs", "expect": "e"}], "cleanup": ["rm -f /tmp/qa-t1"]}]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
 
 

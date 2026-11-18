@@ -11,10 +11,13 @@ background:
 spec:
   example_module:
     functions:
-      - "<触发条件、系统行为与可观察结果>"
+      - id: SPEC-001
+        description: "<触发条件、系统行为与可观察结果>"
 
 e2e_test_cases:
-  - name: "<验收场景名称>"
+  - id: E2E-001
+    spec_refs: [SPEC-001]
+    name: "<验收场景名称>"
     precondition: "<可构造和核验的前置条件>"
     inputs:
       input_field: "<符合项目接口契约的输入值>"

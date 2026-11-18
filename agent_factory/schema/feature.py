@@ -28,10 +28,26 @@ class Background(BaseModel):
     benefit: Optional[str] = Field(None, description="带来什么收益")
 
 
+class SpecFunction(BaseModel):
+    """带稳定编号的规格点；编号在 feature 内唯一，不随排序变化。"""
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(..., pattern=r"^SPEC-[0-9]{3,}$")
+    description: str = Field(..., min_length=1, description="触发条件、系统行为、可观察结果")
+
+    @field_validator("description")
+    @classmethod
+    def _description_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("spec description must not be blank")
+        return value
+
+
 class ModuleSpec(BaseModel):
     """单个模块的需求规格（spec 按 module dict 的 value）."""
     model_config = ConfigDict(extra="forbid")
-    functions: list[str] = Field(default_factory=list, description="功能、修改点")
+    # 字符串仅用于读取既有文件；新设计的写入检查由 CLI 执行。
+    functions: list[Union[SpecFunction, str]] = Field(default_factory=list,
+        description="规格点列表，新写入使用 {id, description}")
 
 
 class Observation(BaseModel):
@@ -44,6 +60,10 @@ class Observation(BaseModel):
 class E2ETestCase(BaseModel):
     """E2E 验收用例（可构造、可观测、可运行）。"""
     model_config = ConfigDict(extra="forbid")
+    id: Optional[str] = Field(None, pattern=r"^E2E-[0-9]{3,}$",
+        description="feature 内稳定用例编号；既有文件可能缺失")
+    spec_refs: list[str] = Field(default_factory=list,
+        description="本用例覆盖的 SPEC 编号，一个用例可覆盖多项规格")
     name: str = Field(..., description="用例名")
     precondition: str = Field(..., description="前置条件")
     inputs: dict = Field(default_factory=dict, description="测试输入（可构造参数 key: value）")
@@ -141,3 +161,47 @@ class Feature(BaseModel):
         if len(ids) != len(set(ids)):
             raise ValueError("subagent_runs ids must be unique within a feature")
         return self
+
+    @model_validator(mode="after")
+    def _acceptance_references(self):
+        spec_ids = [fn.id for module in self.spec.values()
+                    for fn in module.functions if isinstance(fn, SpecFunction)]
+        if len(spec_ids) != len(set(spec_ids)):
+            raise ValueError("spec ids must be unique within a feature")
+        case_ids = [case.id for case in self.e2e_test_cases if case.id is not None]
+        if len(case_ids) != len(set(case_ids)):
+            raise ValueError("E2E ids must be unique within a feature")
+        for case in self.e2e_test_cases:
+            if len(case.spec_refs) != len(set(case.spec_refs)):
+                raise ValueError(f"{case.id or case.name}: duplicate spec_refs")
+            missing = set(case.spec_refs) - set(spec_ids)
+            if missing:
+                raise ValueError(f"{case.id or case.name}: unknown spec_refs: {', '.join(sorted(missing))}")
+        return self
+
+
+def acceptance_design_issues(feature: Feature) -> list[str]:
+    """新设计的结构完整性；语义一致性与覆盖合理性由 QA review。"""
+    issues = []
+    for module_name, module in feature.spec.items():
+        if not module.functions or any(not isinstance(fn, SpecFunction) for fn in module.functions):
+            issues.append(f"spec.{module_name}.functions 必须是非空的 {{id, description}} 列表")
+    return issues + e2e_design_issues(feature.e2e_test_cases)
+
+
+def e2e_design_issues(cases: list[E2ETestCase]) -> list[str]:
+    """检查用例结构，不替代规格覆盖与预期的语义 review。"""
+    issues = []
+    for case in cases:
+        label = case.id or case.name
+        if case.id is None:
+            issues.append(f"{label}: 缺少 E2E 编号 id")
+        if not case.spec_refs:
+            issues.append(f"{label}: spec_refs 不能为空")
+        if not case.name.strip() or not case.precondition.strip():
+            issues.append(f"{label}: name / precondition 不能为空")
+        if not case.steps or any(not step.strip() for step in case.steps):
+            issues.append(f"{label}: steps 必须是非空操作步骤")
+        if not case.observations or any(not obs.check.strip() or not obs.expect.strip() for obs in case.observations):
+            issues.append(f"{label}: observations 必须包含非空 check / expect")
+    return issues

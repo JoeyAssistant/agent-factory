@@ -90,11 +90,13 @@
     - benefit # 收益：做完后谁/什么系统能怎样、不再付出什么代价；与 pain_point 对应（代价的消除），不写改动动作与工作量（动作进 spec）
 - spec # 需求规格：按 module 组织的功能点清单，是 doc / 实现 / 验收的共同输入
     - module # 改动所在模块名，或 backend / frontend / skill / mcp
-        - functions # 功能点列表，一条一个功能点；每条写清触发条件、系统行为、可观察结果，写给不熟悉代码的人看（写法见 §3.3.2）
-            1. function_1
-            2. function_2
+        - functions # 规格点列表，一条一个功能点（写法见 §3.3.2）
+            - id # SPEC-001 起，feature 内唯一；新增规格分配新编号，既有编号不随排序变化、不复用
+            - description # 触发条件、系统行为与可观察结果，写给不熟悉代码的人看
 - e2e_test_cases
   1. test_case_1 # 端到端测试用例
+    - id # E2E-001 起，feature 内唯一；既有编号不随排序变化、不复用
+    - spec_refs # 覆盖的 SPEC 编号列表，一个 E2E 可覆盖多项 spec
     - name
     - precondition # 前置条件
     - inputs # 测试输入
@@ -102,6 +104,7 @@
     - observations
       - check  # 测试验证点
       - expect  # 预期结果
+    - cleanup # 非空清理步骤列表；不需要/不涉及清理时显式写 "N/A"
 - deploy # 上线变更清单：代码合入后需要人工完成的操作，一条一行，写清「做什么 + 怎么算完成」；无则空列表
   1. <一句话变更>
 - worktree # worktree 绑定记录（worktree new 时 CLI 写入，remove 时清除；不可 set）
@@ -237,23 +240,30 @@ sequenceDiagram
     pm->>pm: 核对本需求涉及的前后端全部完成且有提交证据
     pm->>feat: qa-reviewing
     pm->>+qa: start acceptance test（E2E 前取 e2e.lock）
+    qa->>feat: 读取 spec / E2E，review 一致性、覆盖性与可测性
+    Note over qa: 按 E2E 执行、按 spec 判定；报告关联规格、用例与执行证据
     qa->>-pm: pass / fail / lock_busy（已执行时清理后释放锁）
 
-    loop QA 返回 fail 后修复与复验，最多 3 轮修复
-        pm->>feat: implementing
-        pm->>wt: 检查工作区并 rebase <base-branch>（按 §3.4.5）
-        opt 有非前端 QA 问题
-            pm-->>+dev: 修复本次指派的非前端问题（问题编号 + QA-REPORT.md）
-            dev->>wt: 修复、回归测试、自检并提交
-            dev-->>-pm: complete + commit_sha
-            pm->>pm: 核对非前端修复提交
+    loop QA 返回 fail 后处理与复验（代码修复最多 3 轮）
+        alt 仅验收依据缺口或外部环境阻碍
+            pm->>feat: 修正规格 / 用例或恢复环境（保持 qa-reviewing）
+            Note over pm: 规格变更按设计要求确认，不指派产品代码修复
+        else 有依据明确的实现缺陷
+            pm->>feat: implementing
+            pm->>wt: 检查工作区并 rebase <base-branch>（按 §3.4.5）
+            opt 有非前端 QA 问题
+                pm-->>+dev: 修复本次指派的非前端问题（问题编号 + QA-REPORT.md）
+                dev->>wt: 修复、回归测试、自检并提交
+                dev-->>-pm: complete + commit_sha
+                pm->>pm: 核对非前端修复提交
+            end
+            opt 有前端 QA 问题
+                pm->>wt: 修复 frontend，按已确认效果进行测试与浏览器自检并提交
+                pm->>pm: 核对前端修复提交
+            end
+            pm->>pm: 核对本轮问题全部修复且有提交证据
+            pm->>feat: qa-reviewing
         end
-        opt 有前端 QA 问题
-            pm->>wt: 修复 frontend，按已确认效果进行测试与浏览器自检并提交
-            pm->>pm: 核对前端修复提交
-        end
-        pm->>pm: 核对本轮问题全部修复且有提交证据
-        pm->>feat: qa-reviewing
         pm->>+qa: 独立复验（E2E 前取锁）
         qa->>-pm: pass / fail / lock_busy（已执行时清理后释放锁）
     end
@@ -275,8 +285,12 @@ sequenceDiagram
         end
         pm->>pm: worktree remove（清目录+删分支+清记录）
     else QA fail
-        pm->>feat: implementing
-        pm->>user: 修复达到 3 轮仍不通过，升级用户决策
+        alt 仍有实现缺陷且代码修复达到 3 轮
+            pm->>feat: implementing
+            pm->>user: 代码修复仍不通过，升级用户决策
+        else 依据或环境未解决
+            Note over pm: 保持 qa-reviewing，按 §5.4.3 处理，不用代码修复次数掩盖原因
+        end
     else lock_busy
         Note over pm: 保持 qa-reviewing，按 §3.4.6 由用户决定何时重新调度
     end
@@ -302,6 +316,8 @@ sequenceDiagram
 
 #### 3.3.2 spec design要求
 - 逐个模块、逐个功能规格，与用户讨论定稿
+- **规格编号**：`functions` 的每项使用 `{id, description}`；编号从 `SPEC-001` 起在 feature 内递增，跨模块唯一。新增规格分配新编号；修改描述、移动模块或调整排序保留原编号，删除的编号不复用。既有纯文本规格由 PM 逐条对照已确认需求补编号，不由 QA 猜测关联。
+- **正确性依据**：spec 定义功能行为、交互反馈、异常处理与约束，是实现正确性的判定依据；E2E 将其转化为可执行验证，预期结果不得增加、削弱或改变 spec 要求。doc/ 契约与已确认效果应与 spec 一致，发现冲突先解决依据。
 - **一条规格 = 一个功能点**，写清三件事：触发条件（谁 / 在什么情况下）、系统行为（做什么）、可观察结果（做完是什么样）；涉及空值、失败、非法输入、并发时补上这些情形下的结果
 - **写给不熟悉代码的人看**：判据是不读代码也能判断这条该不该做。写用户能看到、能感受到的行为，不写文件、函数、变量名等实现细节
 - **前端规格与确认效果一致**：涉及 frontend 的 spec，从用户已确认的实际页面与操作中整理，页面入口、用户操作、状态反馈和可观察结果须与确认效果一致。前端设计发生变化时，先在真实项目前端展示修改后的效果，经用户确认后再更新对应 spec。
@@ -343,13 +359,15 @@ review内容按照以下模板给出
 
 ##### 3.3.4.1 定义与适用范围
 
-E2E acceptance test：在真实运行的服务上、以确定输入驱动真实端到端业务路径，验证该需求核心功能，其结论可直接作为「需求是否验收通过」的判据。
+E2E acceptance test：在真实运行的服务上、以确定输入驱动真实端到端业务路径，验证其 `spec_refs` 引用的规格。QA 按 E2E 执行、按 spec 判定；验收通过还须满足规格覆盖充分、必测项执行完成、实际结果符合规格。
 
 本章负责用例设计、讨论与确认；实际执行规则见 `qa.md`。
 
 ##### 3.3.4.2 场景选择与验收入口
 
 **场景选择**：从 spec 和用户实际操作出发，选择本次需求新增、修改或影响的业务场景，覆盖主流程及适用的失败、边界情况。前端场景依据用户已确认的实际页面与操作整理。
+
+**规格覆盖**：每个 E2E 通过 `spec_refs` 列出覆盖的规格编号，一个用例可以覆盖多项 spec，一个规格也可以由多个用例共同验证。设计完成时逐项对照 spec，说明对应 E2E 或其他适用检查；不得以用例数量代替覆盖判断。涉及页面的用户流程、状态反馈与最终业务结果，在 designing 阶段写入 spec，并由用例明确操作与取证方式。
 
 **验收入口选择**：
 
@@ -370,17 +388,19 @@ E2E acceptance test：在真实运行的服务上、以确定输入驱动真实�
 
 ##### 3.3.4.3 用例结构与字段要求
 
-每个用例围绕一个验证目标组织，独立准备前置条件与输入，不依赖其他用例的执行结果；可独立失败的验证点按下表要求拆分。
+用例依据其覆盖的 spec 组织操作和断言，独立准备前置条件与输入，不依赖其他用例的执行结果。一个用例可以包含覆盖多项规格的连续操作与多个观测点。
 
 用例结构见 FEATURE.yaml `e2e_test_cases`，**逐字段约束如下**：
 
 | 字段 | 描述 | 约束 |
 |---|---|---|
+| `id` | 稳定用例编号 | 从 `E2E-001` 起在 feature 内递增；新增用例分配新编号，既有编号不随排序变化，删除后不复用 |
+| `spec_refs` | 本用例覆盖的规格编号列表 | 必填且非空；每个编号在本 feature 的 spec 中存在，不重复；可引用多项 spec，预期结果须与引用规格一致 |
 | `name` | 一句话声明这条用例要验什么，是后续 steps / observations 的设计意图来源 | 仅看 name 就能明确**测试场景、操作、验证点**三件事 |
 | `precondition` | 写清执行该用例前必须**已就绪**的环境、服务与资源 | ① 不含该用例自身的输入；② 被测进程按部署方式启动或命令行执行，不得以打桩方式替换外部依赖；③ 环境参数取确定值，不得占位或待定；④ 依赖外部系统可用性的前提集中在此，不与实现正确性混判；⑤ 涉及端口、路径、白名单、凭据等既有配置时，以实现或配置的真正来源为准，不按命名推断 |
 | `inputs` | 写驱动该用例的确定性输入（请求 / 命令 / 构造数据），是该用例唯一的刺激来源 | ① 全部取确定值，不得占位或待定——逐字段自问「这段值原样粘贴执行能跑通吗」，答「不能」即未定稿；② 数据来源优先级：**prod 环境的真实数据** ＞ **主仓既有配置 / 常量 / 测试夹具** ＞ 向用户索取；③ 每条用例自带 inputs，不依赖其他用例的运行结果 |
 | `steps` | 写从已就绪前置条件到产生可观测结果的可机械执行操作序列 | ① 可机械执行，无循环依赖；② 每步有确定的终止条件，轮询须写明超时与超时后处置 |
-| `observations` | 写该用例运行后要观测的对象，承载该用例的全部断言 | ① 观测通道按用例设计选择最合适的：前端 / 命令行输出 / API 响应 / 持久化数据 / 日志；② 一个 `observations` 列表只承载一个断言簇；可独立失败的被测点拆成不同用例；③ 观测对象（文件路径、选择器、字段名）与 `expect` 中的既有契约值（URL、错误码等）须对照实现或契约确认，不凭示例或记忆填写 |
+| `observations` | 依据 `spec_refs` 写观测对象与全部断言 | ① 观测通道按规格选择：前端 / 命令行输出 / API 响应 / 持久化数据 / 日志；② 明确每项引用规格由哪些观测点证明，不能只引用编号而未设计验证；③ 观测对象（路径、选择器、字段名）与既有契约值须对照真实入口和契约核实，预期行为以 spec 为准；④ 前端连续操作记录关键步骤与状态截图，涉及时序变化或多步骤交互时明确连续录屏要求；涉及保存、提交或生成产物时验证实际业务结果 |
 | `observations[].check` | 写该用例的单个验证点 | ① 一条 check 一个验证点 |
 | `observations[].expect` | 写该 check 对应的预期结果 | ① 可判定——取具体值 / 存在性 / 计数，不得写「正常」「正确」「符合预期」这类无法证伪的表述 |
 | `cleanup` | 写该用例跑完后清除测试产物的步骤，是 QA 验收收尾的执行依据 | ① **必填**（`feature set e2e_test_cases` 与 designing→approved 均强制校验）；② 需要清理时写非空步骤列表，逐项可机械执行，至少覆盖：删除本用例创建的临时文件（含 `/tmp` 路径）、停止启动的服务/进程、恢复或删除写入持久化的测试数据；不得写「清理环境」这类不可执行表述；③ 不需要/不涉及清理时必须显式写 `cleanup: "N/A"`，不得留空 |
@@ -391,10 +411,11 @@ E2E acceptance test：在真实运行的服务上、以确定输入驱动真实�
 2. 用户提出修改后，调整当前用例并重新展示，确认后再讨论下一条。
 3. 将已确认用例的完整 YAML 列表保存到 `<主仓>/.features/<id>/e2e-test-cases.yaml`，执行 `agent-factory feature set <id> e2e_test_cases --file <主仓>/.features/<id>/e2e-test-cases.yaml` 写入。该命令整列表替换，输入必须包含此前已确认的用例；FEATURE.yaml 是唯一状态记录，输入文件仅用于 CLI 写入。
 4. 全部用例确认并写入后，展示 FEATURE.yaml 中的完整用例列表，提交用户整体审核。
+5. 逐项展示「规格编号 → E2E 编号或其他适用检查」的覆盖关系。预期冲突、缺少覆盖或无法执行的前置条件先补齐，不交给 QA 自行定义。
 
 ##### 3.3.4.5 无 E2E 场景的处理
 
-E2E 非强制：根据需求是否存在真实端到端业务路径判断。无适用场景时，向用户说明原因并确认 `e2e_test_cases` 为空；其余设计与确认完成后，按 Feature Workflow 进入 approved。
+E2E 非强制：根据需求是否存在真实端到端业务路径判断。无适用场景时，向用户说明原因并确认 `e2e_test_cases` 为空，同时明确 spec 的其他适用验证方式；不能把零用例作为已证明规格正确。其余设计与确认完成后，按 Feature Workflow 进入 approved。
 
 #### 3.3.5 deploy 清单要求
 
@@ -732,7 +753,7 @@ Workspace: <worktree 绝对路径>
 
 ##### 5.3.2.1 调用时机
 
-QA 返回 `fail`，PM 执行 `feature transition <id> --to implementing`；本轮存在 backend、业务模块或其他非前端代码的修复任务时，调度 developer。仅有前端问题时，由 PM 修复。
+QA 返回 `fail` 且已确认存在非前端实现缺陷，PM 按 §5.4.3 区分依据、环境与实现问题，解决影响判定的依据冲突后进入 `implementing`，调度 developer。仅有前端实现缺陷时由 PM 修复；依据缺口不交 developer 修改产品代码。
 
 ##### 5.3.2.2 输入 prompt
 
@@ -763,6 +784,8 @@ Read <主仓路径>/.features/<id>/QA-REPORT.md for detailed issues and root cau
 
 本需求涉及的非前端、前端实现或本轮 QA 修复全部完成，PM 核对提交证据后，执行 `feature transition <id> --to qa-reviewing`，再调度 QA。
 
+QA 在本次验收开始时 review FEATURE.yaml 的 spec 与 E2E，检查一致性、覆盖性与可测性；此 review 属于同一次 QA 任务。
+
 调度前，清理本次前端自检产生的测试数据与临时文件，停止本次自检启动的服务，释放所用端口。
 
 #### 5.4.2 输入 prompt
@@ -770,6 +793,7 @@ Read <主仓路径>/.features/<id>/QA-REPORT.md for detailed issues and root cau
 ```
 ## Task
 独立验收 feature #<NNN>: <title> 的完整交付，包括本需求涉及的 PM 前端实现与 developer 非前端实现。
+先 review FEATURE.yaml 的 spec 与 E2E；按 E2E 执行、按 spec 判定，核实规格覆盖。依据缺口交 PM 处理，不自行修改产品预期。
 涉及 frontend 时，依据 spec 与用户已确认的实际页面、交互效果，验证所见即所得。
 
 ## Project
@@ -785,17 +809,17 @@ Workspace: <worktree 绝对路径>
 ```
 ## Frontend Acceptance Context
 目标页面：<本次验收工作区的页面地址与入口>
-已确认规格与用例：<FEATURE.yaml 中的 spec 功能点与 e2e_test_cases 名称>
+已确认规格与用例：<FEATURE.yaml 中的 SPEC 编号与 E2E 编号>
 已确认效果：<用户确认的布局、操作流程与关键状态；已有截图或录屏的位置（如有）>
 浏览器说明：<工作区>/.claude/agents/browser-reference.md
 ```
 
 #### 5.4.3 输出处理
 
-- **产出**：`pass` / `fail` + `QA-REPORT.md`；未取得锁时返回 `lock_busy` + holder 信息。报告及其引用的验收证据写入 Feature Directory（主仓 `.features/<id>/`），不随 worktree remove 丢失
-- **采信门禁**：收到 `pass` / `fail` 后先校验 `QA-REPORT.md` 存在且非空、`## Scenario Results` 与结构化结果的 `scenarios_tested` / `scenarios_passed` 一致、`## Acceptance Basis` 中的验收 commit SHA 与本次 worktree HEAD 一致，且引用的证据文件存在；缺失或不一致 → 视为未完成有效验收，**状态不流转**，记录异常并重新调度
+- **产出**：`pass` / `fail` + `QA-REPORT.md` 与同源 `QA-REPORT.html`；未取得锁时返回 `lock_busy` + holder 信息。报告与 `evidence/` 写入主仓 Feature Directory，不随 worktree remove 丢失。向用户汇报时提供 HTML 报告的可访问链接
+- **采信检查**：核对报告的验收 commit 与 worktree HEAD 一致；「spec 规格覆盖」逐项列出规格编号、验证结果与证据，缺口或未验证项写明依据与原因；「E2E 执行结果」包含全部设计用例，PASS / FAIL 数量与 `scenarios_tested` / `scenarios_passed` 一致，未验证项不计为通过，扩展不混入必测计数。在主仓执行 `agent-factory feature report render <id>` 校验依据摘要与本地引用并生成 HTML。报告缺失或内容不一致 → 状态不流转，记录异常并重新调度；有效的 fail 报告按原因处理。采信 pass 时另核对依据无未解决缺口、规格覆盖充分、必测全部通过；文件和计数正确不能直接证明功能通过
 - **`pass`**：按 §3.4.3 合入方式完成合入、`feature transition <id> --to done` 与 `worktree remove`；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
-- **`fail`**：执行 `feature transition <id> --to implementing`。backend、业务模块及其他非前端问题交给 developer 修复（§5.3.2），frontend 问题由 PM 修复；两者都有时，先完成非前端修复，再完成前端修复。本轮 QA 问题全部修复并核对提交证据后，再进入 `qa-reviewing` 并调度 QA 复验。修复循环最多 3 轮，超过仍不通过则升级用户决策。
+- **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.2 / §3.3.4 修正规格或用例，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 QA，不指派产品代码修复。有实现缺陷时，先解决影响其判定的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend。修复完成并有提交证据后复验；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常按 §7 关注
 - **`lock_busy`**：QA 未取到 E2E 锁，未执行验收；按 §E2E 互斥锁 处置
 
 ### 5.5 qa-diagnosis（Issue 定位分析）
