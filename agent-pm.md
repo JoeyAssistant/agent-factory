@@ -127,13 +127,17 @@ draft → designing → approved → implementing → qa-reviewing → done
 
 ### 3.3 Feature Workflow
 
+**需求开始前读取设计依据**：收到用户需求后，先读取主仓 `.claude/agents/agent-architecture.drawio`、`.claude/agents/design-reference.md` 中的架构分层及相关 Layer 的定位、边界与设计原则，并阅读项目相关文档，了解现有功能、术语与职责边界。完成后再创建 Feature、收集需求信息和讨论方案；需求讨论与 spec 设计均以这些依据为约束。
+
 ```mermaid
 sequenceDiagram
     actor user
     user->>pm: 提一个需求 + user_input
     participant feat as FEATURE.yaml
     participant wt as worktree(.worktrees/feat-NNN-slug)
+    participant ref as 架构与设计规范
 
+    pm->>ref: 读取 agent-architecture.drawio、design-reference.md 的架构分层及相关 Layer 定位、边界与设计原则
     pm->>pm: 根据用户输入阅读主仓相关文档，了解现有功能、术语与职责边界
     pm->>feat: create(id + title)
     pm->>user: 需求信息收集
@@ -190,8 +194,8 @@ sequenceDiagram
     Note over pm: spec design end
 
     Note over pm: doc design start
-    pm->>ref: read .claude/agents/{agent-architecture.drawio, design-reference.md}
     loop 逐维度（module + backend/skill）、目录内先 README 再其它文件
+        pm->>ref: 写当前文件前，读取 design-reference.md 对应的文档规范、目录约定与章节契约
         pm->>wt: 写入当前文件修改
         loop 当前文件内逐处修改点
             pm->>+user: show diff + 修改内容（对象 + 改动，git -C worktree diff）
@@ -325,7 +329,7 @@ sequenceDiagram
 - **硬门禁：逐条确认后才写入**：功能点标题确认 ≠ spec 定稿。完整 spec 必须逐条发给用户确认，确认后才允许 `feature set <id> spec.<module>` 写入；未逐条确认的 spec 不得作为 doc design 的输入
 
 #### 3.3.3 doc design要求
-- 开始设计文档之前一定先读取 `.claude/agents/agent-architecture.drawio` 与 `.claude/agents/design-reference.md`，根据架构与文档输出规范输出
+- 依据需求初期已读取的架构与设计原则撰写文档；每个文件动笔前，读取 `.claude/agents/design-reference.md` 中适用的文档撰写要求、目录约定与当前文件类型的章节契约，并按这些规范输出
 - 依据已确认的 spec 设计业务模块与 backend 契约。发现契约无法支持已确认的前端行为时，与用户讨论解决方案；涉及前端设计变化时，按 §3.3.2 展示并确认效果、更新对应 spec。
 - **逐文件修改、逐处审核确认**：
   1. **按固定文件顺序边写边审**：按 `spec` 涉及的每个维度（`doc/modules/<module_name>/` 及 `backend` / `skill` 等非 module 维度）推进；同一目录内先 `README.md` 再其它文件（模块固定按 `README.md` → `schema.md` → `persistence.md` → `api.md` → `cli.md` 顺序）。写完当前文件、当前文件内全部修改点经用户确认通过后，再动笔写下一个文件，不一次写完所有文件再集中审，也不跨文件跳审
