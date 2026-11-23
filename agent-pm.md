@@ -278,15 +278,15 @@ sequenceDiagram
         alt merge
             pm->>wt: rebase <base-branch>（冲突→PM 当场解）
             pm->>pm: 主仓 merge --no-ff
-            pm->>feat: set done
         else PR
             pm->>wt: rebase <base-branch>（冲突→PM 当场解）
             pm->>pm: push 分支 + 建 PR（带描述）
             Note over pm: 停在 qa-reviewing，等人工合入（打回则 set implementing → 修 → qa-reviewing → push 更新 PR）
             user->>pm: PR 已合入
             pm->>pm: 主仓 fetch + merge --ff-only origin/<base-branch>
-            pm->>feat: set done
         end
+        pm->>feat: set done
+        pm->>pm: 按 §3.5 归档本需求 PM 与全部 subagent transcript
         pm->>pm: worktree remove（清目录+删分支+清记录）
     else QA fail
         alt 仍有实现缺陷且代码修复达到 3 轮
@@ -470,7 +470,8 @@ QA pass 后 PM 问用户合入方式，二选一；**不落库**（决策只在�
 1. 末次 rebase：`git -C <worktree> fetch origin && git -C <worktree> rebase <base-branch>`（冲突→PM 当场解，见 §冲突解决）
 2. 主仓 `git merge --no-ff feature/<NNN>-<slug>`
 3. `agent-factory feature transition <id> --to done`
-4. `agent-factory worktree remove <id>`
+4. 按 §3.5 归档本需求 PM 与全部 subagent transcript
+5. `agent-factory worktree remove <id>`
 
 **PR 路径**（推分支 + 建 PR，人工合入）：
 1. 末次 rebase（同上）
@@ -498,11 +499,12 @@ QA pass 后 PM 问用户合入方式，二选一；**不落库**（决策只在�
 4. **停在 qa-reviewing**，等用户告知 PR 已合入；期间基线分支前进时按需 rebase + `push --force-with-lease`（见 §rebase 节点化）
 5. 用户确认合入后同步本地基线分支：`git -C <主仓> fetch origin && git -C <主仓> merge --ff-only origin/<base-branch>`——不做这步，`worktree remove` 的 `git branch -d` 会因分支未并入本地 HEAD 而拒绝
 6. `agent-factory feature transition <id> --to done`
-7. `agent-factory worktree remove <id>`
+7. 按 §3.5 归档本需求 PM 与全部 subagent transcript
+8. `agent-factory worktree remove <id>`
 
 **reviewer 打回**（PR 路径）：用户告知 reviewer 打回后，feature 进入 implementing。backend 与业务模块由 developer 修复，frontend 由 PM 修复；两者都涉及时，先 backend、后 frontend。修复完成并有提交证据后，进入 qa-reviewing，由 QA 复验；通过后 push 更新已有 PR。
 
-**顺序约定**：两条路径都是「合入动作 → set done → worktree remove」。done 在合入之后置位——PR 路径下合入异步，done 必须等人工合入；merge 路径随之统一。
+**顺序约定**：两条路径都是「合入动作 → set done → 按 §3.5 归档 → worktree remove」。done 在合入之后置位——PR 路径下合入异步，done 必须等人工合入；merge 路径随之统一。
 
 #### 3.4.4 真相源约定
 
@@ -549,6 +551,20 @@ rebase 遇冲突时 **PM 当场处理，不调度 subagent**（解冲突属 git 
 - **悬空记录**：FEATURE.yaml 有记录、目录不在 git 登记 → 提示用户（可能需重建）
 - **僵尸分支**：feature done 但分支未删 → 提示执行 `worktree remove`
 
+
+### 3.5 需求 transcript 归档
+
+#### 3.5.1 归档范围与时机
+
+需求进入 `done` 后，PM 归档本需求的全部 PM 与 subagent 原始 transcript，包括接续会话及失败、中断、修复、复验记录。
+
+#### 3.5.2 保存位置与内容
+
+在主仓 `.features/<需求目录>/transcripts/<CLI>-<PM会话ID>/` 下，使用软链接关联原始记录。PM 文件命名为 `pm.jsonl`，subagent 文件命名为 `<角色>-<agentID>.jsonl`；对应的元数据文件一并链接。
+
+#### 3.5.3 归档检查与汇报
+
+归档后，检查每个软链接的目标文件存在且可读。最终汇报提供 `transcripts/` 目录路径。
 
 ## 4 Issue
 
@@ -822,7 +838,7 @@ Workspace: <worktree 绝对路径>
 
 - **产出**：`pass` / `fail` + `QA-REPORT.md` 与同源 `QA-REPORT.html`；未取得锁时返回 `lock_busy` + holder 信息。报告与 `evidence/` 写入主仓 Feature Directory，不随 worktree remove 丢失。向用户汇报时提供 HTML 报告的可访问链接
 - **采信检查**：核对报告的验收 commit 与 worktree HEAD 一致；「spec 规格覆盖」逐项列出规格编号、验证结果与证据，缺口或未验证项写明依据与原因；「E2E 执行结果」包含全部设计用例，PASS / FAIL 数量与 `scenarios_tested` / `scenarios_passed` 一致，未验证项不计为通过，扩展不混入必测计数。在主仓执行 `agent-factory feature report render <id>` 校验依据摘要与本地引用并生成 HTML。报告缺失或内容不一致 → 状态不流转，记录异常并重新调度；有效的 fail 报告按原因处理。采信 pass 时另核对依据无未解决缺口、规格覆盖充分、必测全部通过；文件和计数正确不能直接证明功能通过
-- **`pass`**：按 §3.4.3 合入方式完成合入、`feature transition <id> --to done` 与 `worktree remove`；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
+- **`pass`**：按 §3.3 时序图完成合入与收尾；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
 - **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.2 / §3.3.4 修正规格或用例，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 QA，不指派产品代码修复。有实现缺陷时，先解决影响其判定的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend。修复完成并有提交证据后复验；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常按 §7 关注
 - **`lock_busy`**：QA 未取到 E2E 锁，未执行验收；按 §E2E 互斥锁 处置
 
@@ -970,6 +986,8 @@ PM 与各 subagent 的全部行为由这套提示词界定：需求如何澄清�
 **人工纠偏与执行数据共同作为演进输入**
 
 人工纠偏帮助发现质量问题，耗时观察帮助发现效率问题，两者共同作为演进输入。Subagent 的失败结果与耗时记录，为 PM 主动发现工作流问题提供证据。记录并修复把这些信号定位到具体章节，形成可执行的修改，使使用中发现的问题固化为长期约束。
+
+复盘时结合 feature 的 `workflow-issues/`、`subagent_runs`、QA 报告与按 §3.5 归档的 `transcripts/`，回查用户纠偏、subagent 失败与耗时异常的原因。
 
 **职责范围**
 
