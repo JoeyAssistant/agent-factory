@@ -37,12 +37,18 @@ def _load_basis(feature_id):
 @report_group.command("basis")
 @click.argument("feature_id", type=int)
 def basis(feature_id: int) -> None:
-    """验收开始时读取 spec / E2E 的 SHA256，写入报告“规格与用例摘要”。
+    """计算 SPEC.md 汇总及 specs/<编号>/spec.md 的 SHA256，写入报告“规格与验收设计摘要”。
 
-    修改调度记录不改变摘要；spec 或用例变化后，须核对影响并复验。
+    调度记录、result.md 和运行证据不改变摘要；汇总或场景正文变化后须核对影响并验证受影响范围。
+    历史集中规格 / YAML 用例继续按原格式计算摘要。
     """
-    _, data = _load_basis(feature_id)
-    click.echo(acceptance_basis_digest(data))
+    directory, data = _load_basis(feature_id)
+    try:
+        digest = acceptance_basis_digest(data, directory)
+    except (ValueError, OSError) as exc:
+        click.echo(format_error("ValidationError", str(exc), str(directory)), err=True)
+        sys.exit(1)
+    click.echo(digest)
 
 
 @report_group.command("render")
@@ -50,7 +56,7 @@ def basis(feature_id: int) -> None:
 def render(feature_id: int) -> None:
     """将 QA-REPORT.md 生成同目录 QA-REPORT.html。
 
-    检查章节、规格与用例摘要、本地引用文件。缺失或依据已变化 exit 1；
+    检查章节、规格与验收设计摘要、本地引用文件。缺失或依据已变化 exit 1；
     不修改 Markdown / FEATURE.yaml，不执行产品测试，不等同于 QA 通过。
     图片用 Markdown 图片语法；本地 mp4 / webm / ogg 链接自动显示为可播放录屏。
     """

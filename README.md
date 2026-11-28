@@ -1,6 +1,6 @@
 # Agent Factory - PM-Driven Agent System
 
-PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue，直接完成需求设计与前端实现；developer 负责 backend、业务模块及其他非前端代码，QA 对完整交付做独立验收。
+PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue，直接完成需求设计、前端实现与默认 Issue 定位，按需调用 qa-diagnosis 做专项诊断或指定结论复核；developer 负责 backend、业务模块及其他非前端代码，QA 对完整交付做独立验收。生产取证统一由 PM 执行，subagent 使用 PM 提供的本地数据与证据。
 
 ## 架构
 
@@ -9,13 +9,10 @@ PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature �
 ```
 User ←→ PM (agent-pm.md, system prompt)
             ├── developer (subagent, .claude/agents/developer.md)       # 非前端实现与修复
-            ├── qa (subagent, .claude/agents/qa.md)                      # feature 验收
-            ├── qa-diagnosis (subagent, .claude/agents/qa-diagnosis.md)  # issue 定位分析
+            ├── qa (subagent, .claude/agents/qa.md)                     # 统筹 feature 验收
+            │   └── qa-static                                        # 与 QA 的 E2E 并行做静态检查
+            ├── qa-diagnosis (subagent, .claude/agents/qa-diagnosis.md)  # 按需专项诊断或复核
             └── poc (subagent, .claude/agents/poc.md)
-
-PM 在 feature worktree 中展示真实前端，与用户逐步确认页面和交互，所见即所得；在 designing 阶段修改 doc/ 并自检，向用户展示 git diff 审核。
-implementing 阶段先由 developer 完成非前端任务，再由 PM 完成前端与接口联动；全部完成并有提交证据后进入 QA。仅前端需求由 PM 完成，仅非前端需求由 developer 完成。
-QA 先 review FEATURE.yaml 的 spec 与 E2E 一致性、覆盖性和可测性，再按 E2E 执行、按 spec 判定。规格与用例使用稳定编号，一个 E2E 可通过 spec_refs 覆盖多项规格；依据缺口交 PM，实现缺陷按职责修复。
 ```
 
 ### 多项目模式
@@ -58,15 +55,17 @@ script/init-project.sh <target-project-dir> [--prod <prod-root>] [--base-branch 
 
 ```bash
 mkdir -p <project-root>/.claude/agents
-cp developer.md qa.md qa-diagnosis.md poc.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
+cp developer.md qa.md qa-static.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
 ```
+
+曾部署 `qa-design-review`、`qa-ut` 或 `qa-e2e` 的项目可检查旧角色文件，按需手工移除。
 
 ### 3. 初始化目录结构
 
-在项目根目录创建 feature 和 issue 管理目录：
+在项目根目录创建 Feature、Issue 和 Lint 管理目录：
 
 ```bash
-mkdir -p .features .issues
+mkdir -p .features .issues .lints
 ```
 
 ### 4. 多项目模式初始化（可选）
@@ -84,6 +83,7 @@ cp <agent-factory>/agent-pm.md CLAUDE.md
 mkdir -p .claude/agents
 cp <agent-factory>/developer.md .claude/agents/
 cp <agent-factory>/qa.md .claude/agents/
+cp <agent-factory>/qa-static.md .claude/agents/
 cp <agent-factory>/qa-diagnosis.md .claude/agents/
 cp <agent-factory>/poc.md .claude/agents/
 
@@ -114,13 +114,13 @@ subagents 与配置统一放在 `.claude/agents/`（agent-factory 资产落点�
 
 ```bash
 mkdir -p <project>/.claude/agents
-cp developer.md qa.md qa-diagnosis.md poc.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
+cp developer.md qa.md qa-static.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
 ```
 
 状态目录与（如被跟踪的）`.claude/` 加入本地排除——**不写 .gitignore**（.gitignore 本身进仓，暴露痕迹）：
 
 ```bash
-printf '.features/\n.issues/\n.claude/\n' >> <project>/.git/info/exclude
+printf '.features/\n.issues/\n.lints/\n.claude/\n' >> <project>/.git/info/exclude
 ```
 
 ### 2. 环境配置
@@ -138,7 +138,7 @@ base_branch: origin/dev          # 可选：顶层 feature 的默认基线分支
 
 ### 3. 启动
 
-`claude` 可替换为自己的包装命令/别名；split 时 `--add-dir` 授权读取 prod：
+`claude` 可替换为自己的包装命令/别名；split 时通过 `--add-dir` 将 prod 目录加入会话可访问范围。生产取证按 PM §1.2 执行，subagent 使用 PM 提供的本地数据与证据；该参数本身不提供只读限制或角色隔离。
 
 ```bash
 pm() {
@@ -149,9 +149,9 @@ pm() {
 }
 ```
 
-### 4. prod 只读硬兜底（建议）
+### 4. 生产目录编辑限制（建议）
 
-用户级 `~/.claude/settings.json` 添加（路径限定，不影响其他项目）：
+用户级 `~/.claude/settings.json` 添加以下规则，限制 Edit / Write 工具修改指定生产目录：
 
 ```json
 {
@@ -161,22 +161,37 @@ pm() {
 }
 ```
 
+这项配置仅限制所列工具，不能限制 shell、数据库连接或接口调用，也不能保证数据库访问没有副作用。生产访问仍遵守 PM §1.2 与各角色的访问边界。
+
 > agent-factory 资产（prompt + subagents + CLI）可在任意 Claude Code 会话中使用，驱动方式不限。
 
 ## 使用
+
+### 公共浏览器入口
+
+浏览器操作额外安装 Playwright 客户端；只连接现有 Chrome，无需下载 Playwright 浏览器：
+
+```bash
+python3 -m pip install -e '<agent-factory路径>[browser]'
+agent-factory browser check --profile '<profile>'
+```
+
+`<profile>` 按 `browser-reference.md` §2.3 确定。所有角色及项目验证 Skill 的浏览器脚本通过 `agent_factory.browser.BrowserSession` 连接；连接时自动核验实际 User-Agent、启动参数、profile 与端口，拒绝无头和无法核验的会话。业务操作必须使用该会话；单独运行 `check` 不替代操作脚本的核验。调用示例和通道建立方法见 `browser-reference.md` §0.1 / §2。
+
+部署时同时更新 CLI 包和角色 / 手册。项目验证 Skill 如果已有浏览器连接封装，将其连接部分改为调用 `BrowserSession`，业务操作与断言保留。
 
 ### QA 验收报告
 
 在主仓执行以下命令；完整验收与报告要求见 `qa.md` §6 / §7：
 
 ```bash
-# 验收开始时记录 spec / E2E 依据摘要
+# 验收开始时记录场景汇总及各 spec.md 的依据摘要
 agent-factory feature report basis <id>
-# 完成 QA-REPORT.md 后生成同目录 HTML，校验依据与本地引用
+# 按需生成 HTML 并校验本地证据链接
 agent-factory feature report render <id>
 ```
 
-报告与证据位于主仓 `.features/<NNN>-<name>/`：Markdown 为内容源，HTML 展示图片和录屏，原始证据保存在 `evidence/round-<N>/`。报告按「验收结论与范围 → spec 规格覆盖 → E2E 执行结果 → 扩展检查与问题」组织。新规格使用 `{id: SPEC-001, description: ...}`，E2E 使用 `id: E2E-001` 与非空 `spec_refs`；已有文本格式保持可读，后续完善设计时由 PM 补齐编号与关联。
+主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.4 的五章模板同时编写规格与验收设计。QA 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
 
 ### 交互模式：讨论需求
 
@@ -185,7 +200,7 @@ agent-factory feature report render <id>
 PM:   [先阅读相关文档，再创建 feature #NNN，引导讨论背景、价值、范围]
 PM:   [涉及前端时，在 feature worktree 的真实项目前端展示可操作效果，逐步确认]
 用户: 确认范围
-PM:   [整理 FEATURE.yaml，自己写 doc/ 并自检]
+PM:   [逐场景确认 spec.md 中的规格与验收设计，更新 SPEC.md 汇总，自己写 doc/ 并自检]
 用户: [review git diff]
 PM:   [调度 developer 完成本需求涉及的非前端任务]
 PM:   [非前端完成后，完成前端与真实接口联动、测试、自检并提交]
@@ -197,7 +212,8 @@ PM:   [全部实现完成且有提交证据后，调度 QA 独立验收]
 ```
 用户: 登录页面点击提交就崩溃了
 PM:   [创建 issue #NNN，确认复现步骤]
-PM:   [审核: bug → 调度 qa-diagnosis 定位 → 分析完成后转 feature]
+PM:   [默认直接定位；复杂问题或需复核指定结论时，按需调度 qa-diagnosis]
+PM:   [确认诊断结果，再确认转 feature 或关闭]
 ```
 
 ### 直接调用 subagent
@@ -216,6 +232,14 @@ project-root/
     index.yaml
     <id>/
       FEATURE.yaml
+      SPEC.md                ← 场景汇总及详情链接
+      specs/
+        SPEC-001/
+          spec.md            ← 本场景规格及 E2E 设计
+          screenshots/       ← 用户确认的设计截图（需要时）
+          round-<N>/
+            result.md
+            evidence/
       POC-REPORT.md
       QA-REPORT.md
       poc/
@@ -229,6 +253,7 @@ project-root/
     agents/
       developer.md
       qa.md
+      qa-static.md
       qa-diagnosis.md
       poc.md
   src/
@@ -260,6 +285,7 @@ agent-workspace/
 │   └── agents/
 │       ├── developer.md
 │       ├── qa.md
+│       ├── qa-static.md
 │       ├── qa-diagnosis.md
 │       └── poc.md
 ├── .workspace/
@@ -285,8 +311,9 @@ agent-workspace/
 | `design-reference.md` | PM 设计阶段按需参考手册 |
 | `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
-| `qa.md` | QA subagent 定义，独立验收 PM 与 developer 的完整交付 |
-| `qa-diagnosis.md` | Issue 定位分析 subagent 定义 |
+| `qa.md` | 按 case 直接完成 E2E 验收，按需调度静态检查并汇总结果 |
+| `qa-static.md` | 本轮静态检查角色，只向 QA 返回分项结果；E2E 由 QA 直接执行，UT 由 developer 执行 |
+| `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
 | `poc.md` | POC subagent 定义，负责技术可行性分析和验证 |
 
 ## Schema 模块

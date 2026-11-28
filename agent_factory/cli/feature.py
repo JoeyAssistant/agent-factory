@@ -13,6 +13,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from agent_factory.cases import case_design_issues, spec_design_issues
 from agent_factory.cli.common import (
     dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
 )
@@ -20,7 +21,7 @@ from agent_factory.cli.report import report_group
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import (
-    FeatureStatus, FeatureSubagent, ModuleSpec, SpecFunction, SubagentResult,
+    FeatureStatus, FeatureSubagent, ModuleSpec, QaCheckAgent, QaCheckRun, QaMode, SpecFunction, SubagentResult,
     acceptance_design_issues, e2e_design_issues,
 )
 
@@ -139,6 +140,16 @@ def set_field(feature_id: int, field: str, value: str | None,
 
     # spec.<module> path
     if head == "spec":
+        try:
+            feature_directory = find_feature_dir(feature_id)
+        except FileNotFoundError as exc:
+            click.echo(format_error("NotFound", str(exc), None), err=True)
+            sys.exit(2)
+        if (feature_directory / "SPEC.md").is_file() or (feature_directory / "specs").exists():
+            click.echo(format_error(
+                "InvalidField", "该 Feature 使用 SPEC.md；不要在 FEATURE.yaml 重复维护规格", str(feature_directory)),
+                err=True)
+            sys.exit(4)
         if not sub:
             _invalid_field(field)
         if "." in sub:
@@ -176,6 +187,16 @@ def set_field(feature_id: int, field: str, value: str | None,
 
     # e2e_test_cases whole list
     if field == "e2e_test_cases":
+        try:
+            feature_directory = find_feature_dir(feature_id)
+        except FileNotFoundError as exc:
+            click.echo(format_error("NotFound", str(exc), None), err=True)
+            sys.exit(2)
+        if (feature_directory / "SPEC.md").is_file() or (feature_directory / "specs").exists():
+            click.echo(format_error(
+                "InvalidField", "该 Feature 使用 SPEC.md；不要在 FEATURE.yaml 重复维护验收设计",
+                str(feature_directory)), err=True)
+            sys.exit(4)
         if not file_path:
             click.echo(format_error("InvalidArgs",
                 "e2e_test_cases 整列表替换需 --file（yaml: list of {id, spec_refs, name, precondition, inputs, steps, observations[{check, expect}], cleanup}；cleanup 为非空步骤列表或 \"N/A\"）",
@@ -370,7 +391,9 @@ def _load_run_feature(feature_id: int) -> tuple[Path, Feature]:
 @click.argument("feature_id", type=int)
 @click.option("--agent", required=True, type=click.Choice(get_args(FeatureSubagent)))
 @click.option("--task", required=True, help="本次任务描述，如首次实现、修复 QA 问题")
-def run_start(feature_id: int, agent: str, task: str) -> None:
+@click.option("--qa-mode", type=click.Choice(get_args(QaMode)), default=None,
+              help="正式 QA 验收标记 acceptance")
+def run_start(feature_id: int, agent: str, task: str, qa_mode: str | None = None) -> None:
     """调度前创建记录，自动分配 id 和 UTC 调度时间，输出该记录 JSON。
 
     result / duration_s 初始为空。重试调度需新建记录；创建命令结果不明时，
@@ -386,6 +409,8 @@ def run_start(feature_id: int, agent: str, task: str) -> None:
         "result": None,
         "duration_s": None,
     }
+    if qa_mode is not None:
+        record["qa_mode"] = qa_mode
     data["subagent_runs"].append(record)
     _save(feature_id, path, data, quiet=True)
     click.echo(json.dumps(record, ensure_ascii=False))
@@ -397,8 +422,10 @@ def run_start(feature_id: int, agent: str, task: str) -> None:
 @click.option("--result", required=True, type=click.Choice(get_args(SubagentResult)))
 @click.option("--duration-s", type=click.IntRange(min=0), default=None,
               help="subagent 返回的实际整数秒耗时；未知时省略，不估算")
+@click.option("--child-runs-file", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              default=None, help="QA 返回的子任务记录 JSON 列表；由 PM 写入 child_runs")
 def run_finish(feature_id: int, run_id: int, result: str,
-               duration_s: int | None) -> None:
+               duration_s: int | None, child_runs_file: Path | None = None) -> None:
     """按执行编号补全记录，输出该记录 JSON；重复处理同一结果不会重复计数。
 
     已记录结果不得改为另一结果，已知耗时不得覆盖或清空；
@@ -424,6 +451,38 @@ def run_finish(feature_id: int, run_id: int, result: str,
     record["result"] = result
     if duration_s is not None:
         record["duration_s"] = duration_s
+    if child_runs_file is not None:
+        try:
+            incoming = json.loads(child_runs_file.read_text())
+            if not isinstance(incoming, list):
+                raise ValueError("child-runs-file must contain a JSON list")
+            children = [QaCheckRun.model_validate(item) for item in incoming]
+            ids = [child.id for child in children]
+            if len(ids) != len(set(ids)):
+                raise ValueError("duplicate child run ids in child-runs-file")
+        except (OSError, UnicodeError, ValueError) as exc:
+            click.echo(format_error("ValidationError", str(exc), str(child_runs_file)), err=True)
+            sys.exit(1)
+        by_id = {child.id: child.model_dump(mode="json") for child in run.child_runs}
+        for child in children:
+            new = child.model_dump(mode="json")
+            old = by_id.get(child.id)
+            if old is None and child.agent not in get_args(QaCheckAgent):
+                click.echo(format_error("ValidationError",
+                    f"子任务角色 {child.agent} 已下线，不能新增执行记录", str(child_runs_file)), err=True)
+                sys.exit(1)
+            if old is not None:
+                conflict = any(old[key] != new[key] for key in ("agent", "task", "dispatched_at"))
+                for key in ("task_id", "result", "duration_s"):
+                    if old[key] is not None:
+                        conflict |= new[key] is not None and new[key] != old[key]
+                        new[key] = old[key]
+                if conflict:
+                    click.echo(format_error("StateViolation",
+                        f"child run {child.id} 已记录信息与本次输入冲突", str(path)), err=True)
+                    sys.exit(3)
+            by_id[child.id] = new
+        record["child_runs"] = [by_id[key] for key in sorted(by_id)]
     if record != run.model_dump(mode="json"):
         _save(feature_id, path, data, quiet=True)
     click.echo(json.dumps(record, ensure_ascii=False))
@@ -449,7 +508,7 @@ def show(feature_id: int, fmt: str) -> None:
     elif fmt == "yaml":
         click.echo(yaml.safe_dump(feature.model_dump(mode="json"), allow_unicode=True, sort_keys=False))
     else:  # markdown
-        click.echo(_render_feature_markdown(feature))
+        click.echo(_render_feature_markdown(feature, feature_dir))
 
 
 def _children_rollup(children: list[int]) -> list[str]:
@@ -470,7 +529,7 @@ def _children_rollup(children: list[int]) -> list[str]:
     return lines
 
 
-def _render_feature_markdown(feature: Feature) -> str:
+def _render_feature_markdown(feature: Feature, directory: Path | None = None) -> str:
     lines = [
         f"# Feature {feature.id}: {feature.title}",
         "",
@@ -497,7 +556,12 @@ def _render_feature_markdown(feature: Feature) -> str:
             f"**收益**: {feature.background.benefit}",
             "",
         ]
-    if feature.spec:
+    spec_document = directory / "SPEC.md" if directory is not None else None
+    if spec_document is not None and spec_document.is_file():
+        lines += ["## Acceptance Design", "", "Source: `SPEC.md`", ""]
+        lines.extend(spec_document.read_text(encoding="utf-8").splitlines())
+        lines.append("")
+    elif feature.spec:
         for module_name, module_spec in feature.spec.items():
             lines += [f"## Spec — {module_name}", ""]
             if module_spec.functions:
@@ -552,8 +616,8 @@ def _render_feature_markdown(feature: Feature) -> str:
 def _render_subagent_runs(feature: Feature) -> list[str]:
     lines = [
         "## Subagent Runs", "",
-        "| ID | AGENT | TASK | DISPATCHED (UTC) | RESULT | DURATION (s) |",
-        "|---|---|---|---|---|---|",
+        "| ID | AGENT | 工作类型 | TASK | DISPATCHED (UTC) | RESULT | DURATION (s) |",
+        "|---|---|---|---|---|---|---|",
     ]
     by_agent: dict[str, list] = {}
     for run in feature.subagent_runs:
@@ -561,7 +625,10 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
         stamp = run.dispatched_at.strftime("%Y-%m-%d %H:%M:%S")
         result = run.result or "进行中 / 待核实"
         duration = str(run.duration_s) if run.duration_s is not None else "未知"
-        lines.append(f"| {run.id} | {run.agent} | {task} | {stamp} | {result} | {duration} |")
+        mode = ("历史设计评审（已移除）" if run.is_e2e_design_review else
+                "Feature 验收" if run.qa_mode == "acceptance" else
+                "未标记（存量）" if run.agent == "qa" else "N/A")
+        lines.append(f"| {run.id} | {run.agent} | {mode} | {task} | {stamp} | {result} | {duration} |")
         by_agent.setdefault(run.agent, []).append(run)
     lines += [
         "", "### 耗时汇总", "",
@@ -575,6 +642,32 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
         failures = sum(run.result == "fail" for run in runs)
         lines.append(f"| {agent} | {len(runs)} | {len(known)} | {len(runs) - len(known)} | {total} | {average} | {failures} |")
     lines += ["", "累计与平均仅统计已知耗时；并行任务累计耗时不等于用户等待时间。", ""]
+    children = [(run.id, child) for run in feature.subagent_runs for child in run.child_runs]
+    if children:
+        lines += [
+            "### QA 子任务", "",
+            "| QA RUN | CHILD ID | AGENT | TASK ID | TASK | RESULT | DURATION (s) |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        child_groups: dict[str, list] = {}
+        for parent_id, child in children:
+            task = child.task.replace("|", "\\|").replace("\n", " ")
+            task_id = (child.task_id or "未知").replace("|", "\\|").replace("\n", " ")
+            duration = str(child.duration_s) if child.duration_s is not None else "未知"
+            lines.append(f"| {parent_id} | {child.id} | {child.agent} | {task_id} | {task} | {child.result or '进行中 / 待核实'} | {duration} |")
+            child_groups.setdefault(child.agent, []).append(child)
+        lines += [
+            "", "### QA 子任务耗时汇总", "",
+            "| AGENT | 调用次数 | 已知耗时次数 | 未知耗时次数 | 累计耗时 (s) | 平均耗时 (s) | fail 次数 |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for agent, runs in child_groups.items():
+            known = [run.duration_s for run in runs if run.duration_s is not None]
+            total = sum(known)
+            average = f"{total / len(known):.1f}" if known else "未知"
+            failures = sum(run.result == "fail" for run in runs)
+            lines.append(f"| {agent} | {len(runs)} | {len(known)} | {len(runs) - len(known)} | {total} | {average} | {failures} |")
+        lines += ["", "子任务单独统计，不加到父 QA 耗时；父 QA 耗时是本轮实际经过时间。", ""]
     return lines
 
 
@@ -639,7 +732,8 @@ ALLOWED_TRANSITIONS = {
 }
 
 
-def _validate_transition_requirements(current: FeatureStatus, target: FeatureStatus, feature: Feature) -> list[str]:
+def _validate_transition_requirements(current: FeatureStatus, target: FeatureStatus,
+                                      feature: Feature, directory: Path) -> list[str]:
     """Return list of missing requirements for transition (empty = OK)."""
     issues = []
     if current == FeatureStatus.DRAFT and target == FeatureStatus.DESIGNING:
@@ -649,11 +743,17 @@ def _validate_transition_requirements(current: FeatureStatus, target: FeatureSta
         if not bg or not (bg.benefit or "").strip():
             issues.append("background.benefit is empty")
     elif current == FeatureStatus.DESIGNING and target == FeatureStatus.APPROVED:
-        if not feature.spec:
-            issues.append("spec is empty（至少 1 个模块）")
-        # e2e_test_cases 可为空（无 E2E 场景的需求）；非空时每条用例必须声明 cleanup
-        issues.extend(_validate_e2e_cleanup(feature.e2e_test_cases))
-        issues.extend(acceptance_design_issues(feature))
+        spec_path = directory / "SPEC.md"
+        if spec_path.is_file() or (directory / "specs").exists():
+            if feature.spec or feature.e2e_test_cases:
+                issues.append("SPEC.md 已存在时，FEATURE.yaml 不得同时维护 spec 或 e2e_test_cases")
+            issues.extend(spec_design_issues(directory))
+        else:
+            if not feature.spec:
+                issues.append("SPEC.md 缺失（至少需要一个可验收场景）")
+            issues.extend(acceptance_design_issues(feature))
+            if not issues:
+                issues.extend(case_design_issues(directory, feature.spec))
     # approved→implementing: no check (decisions removed)
     return issues
 
@@ -666,8 +766,7 @@ def transition(feature_id: int, target: str) -> None:
 
     Cross-field checks:
     - draft → designing: background.pain_point + benefit must be non-empty
-    - designing → approved: spec >= 1 module，规格编号、用例编号与引用、步骤和断言完整
-      （e2e_test_cases 可为空；非空时每条用例 cleanup 必填非空）
+    - designing → approved: 检查 SPEC.md 汇总表及 specs/<编号>/spec.md 五章结构；历史格式保持兼容
     - approved → implementing: no extra check
     """
     try:
@@ -700,7 +799,7 @@ def transition(feature_id: int, target: str) -> None:
     # Cross-field validation (load FEATURE.yaml)
     reqs_path = feature_dir / "FEATURE.yaml"
     feature = Feature.model_validate(load_yaml(reqs_path))
-    issues = _validate_transition_requirements(current_status, target_status, feature)
+    issues = _validate_transition_requirements(current_status, target_status, feature, feature_dir)
     if issues:
         click.echo(format_error(
             "ValidationError",

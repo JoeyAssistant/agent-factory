@@ -8,8 +8,8 @@
 #
 # 做的事:
 #   1. git init（如目标还不是 git 仓）
-#   2. 创建 .features/ .issues/ .claude/agents/
-#   3. 复制 subagents（developer/qa/qa-diagnosis/poc/patrol.md）到 .claude/agents/
+#   2. 创建 .features/ .issues/ .lints/ .claude/agents/
+#   3. 复制 subagents 到 .claude/agents/
 #   4. 复制 agent-pm.md（PM system prompt）到 .claude/agents/（PM 提示词随项目仓走，启动命令自包含）
 #   5. 复制 design-reference.md + agent-architecture.drawio + browser-reference.md 到 .claude/agents/（PM 设计阶段引用与浏览器通道手册，资产落点）
 #   6. agent-factory.yaml 仅在缺失时生成（topology / prod.root / base_branch）；已存在则不覆盖
@@ -64,7 +64,7 @@ if [[ ! -d .git ]]; then
 fi
 
 # 2. 目录结构
-mkdir -p .features .issues .claude/agents .worktrees
+mkdir -p .features .issues .lints .claude/agents .worktrees
 
 # 2.1 .gitignore 追加 .worktrees/（feature 并行开发的 worktree 落点，不入库）
 if ! grep -qx '.worktrees/' .gitignore 2>/dev/null; then
@@ -80,7 +80,7 @@ if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
 fi
 
 # 3. subagents
-cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/qa.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/poc.md" "$SCRIPT_DIR/patrol.md" .claude/agents/
+cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/qa.md" "$SCRIPT_DIR/qa-static.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/poc.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" .claude/agents/
 
 # 4. PM system prompt（随项目仓走，远程部署时启动命令自包含）
 cp "$SCRIPT_DIR/agent-pm.md" .claude/agents/
@@ -125,11 +125,11 @@ fi
 
 echo ""
 echo "部署完成："
-echo "  .claude/agents/{developer,qa,qa-diagnosis,poc,patrol}.md   subagents"
+echo "  .claude/agents/{developer,qa,qa-static,qa-diagnosis,poc,patrol,patrol-py-lint}.md   subagents"
 echo "  .claude/agents/agent-pm.md   PM system prompt"
 echo "  .claude/agents/{design-reference.md,agent-architecture.drawio}   PM 设计参考"
 echo "  .claude/agents/browser-reference.md   浏览器通道手册（所有 agent 共用）"
-echo "  .features/ .issues/   状态目录"
+echo "  .features/ .issues/ .lints/   状态目录"
 echo "  .worktrees/   feature 并行开发 worktree 落点（已入 .gitignore）"
 echo "  .patrol/   patrol 巡检报告目录（已入 .gitignore）"
 [[ -n "$PROD_ROOT" ]] && echo "  .claude/agents/agent-factory.yaml   topology: split"

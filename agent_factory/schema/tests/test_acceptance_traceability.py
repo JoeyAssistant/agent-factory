@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 from agent_factory.cli import main
 from agent_factory.schema.feature import Feature, acceptance_design_issues
+from agent_factory.schema.tests.case_samples import write_case
 
 
 def design():
@@ -34,6 +35,8 @@ def setup_project(tmp_path, monkeypatch):
         {"id": 1, "title": "001-example", "status": "designing", "priority": "P2"}
     ]}))
     (directory / "FEATURE.yaml").write_text(yaml.safe_dump(design(), allow_unicode=True))
+    write_case(directory, "SPEC-001")
+    write_case(directory, "SPEC-002")
     return directory
 
 

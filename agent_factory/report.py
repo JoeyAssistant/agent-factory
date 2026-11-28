@@ -10,28 +10,61 @@ from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
 
-from agent_factory.schema.feature import E2ETestCase, ModuleSpec
+from agent_factory.cases import read_case_designs, read_spec_designs, spec_design_issues
+from agent_factory.schema.feature import E2ETestCase, ModuleSpec, SpecFunction
 
 
 REPORT_SECTIONS = (
+    "1 验收结论",
+    "2 场景验收结果",
+    "3 其他检查",
+)
+LEGACY_REPORT_SECTIONS = (
     "1 验收结论与范围",
     "2 spec 规格覆盖",
     "3 E2E 执行结果",
     "4 扩展检查与问题",
 )
+CASE_REPORT_SECTIONS = ("1 验收结论", "2 用例结果汇总", "3 其他检查")
 VIDEO_SUFFIXES = {".webm", ".mp4", ".ogg"}
 
 
-def acceptance_basis_digest(data: dict) -> str:
-    """只摘要 spec 与 E2E；调度记录、状态等变化不使验收依据失效。"""
+def acceptance_basis_digest(data: dict, directory: Path | None = None) -> str:
+    """摘要场景汇总及各 spec.md；历史 Feature 保持原摘要算法。"""
+    spec_document = directory / "SPEC.md" if directory is not None else None
+    if directory is not None and (spec_document.is_file() or (directory / "specs").exists()):
+        issues = spec_design_issues(directory)
+        if issues:
+            raise ValueError("SPEC.md 尚未达到验收格式：" + "；".join(issues))
+        if (directory / "specs").is_dir():
+            documents = {"SPEC.md": spec_document.read_text(encoding="utf-8")}
+            documents.update({f"specs/{spec_id}/spec.md": content
+                              for spec_id, content in read_spec_designs(directory).items()})
+            encoded = json.dumps(documents, ensure_ascii=False, sort_keys=True,
+                                 separators=(",", ":")).encode("utf-8")
+            return hashlib.sha256(encoded).hexdigest()
+        return hashlib.sha256(spec_document.read_bytes()).hexdigest()
+
     # 按模型补齐默认字段，避免 run start 等常规写入规范化既有 YAML 后，
     # 仅因 inputs / id 等默认值显式落盘就使摘要变化。
+    spec = {name: ModuleSpec.model_validate(module)
+            for name, module in (data.get("spec") or {}).items()}
     basis = {
-        "spec": {name: ModuleSpec.model_validate(module).model_dump(mode="json")
-                 for name, module in (data.get("spec") or {}).items()},
+        "spec": {name: module.model_dump(mode="json") for name, module in spec.items()},
         "e2e_test_cases": [E2ETestCase.model_validate(case).model_dump(mode="json")
                            for case in (data.get("e2e_test_cases") or [])],
     }
+    structured_spec = bool(spec) and all(
+        module.functions and all(isinstance(fn, SpecFunction) for fn in module.functions)
+        for module in spec.values())
+    case_root = directory / "e2e-cases" if directory is not None else None
+    # 历史需求可能已有 case-01-*.md 等讨论稿，它们不是新格式的 SPEC 目录。
+    has_case_directories = case_root is not None and case_root.is_dir() and any(
+        re.fullmatch(r"SPEC-[0-9]{3,}", entry.name) for entry in case_root.iterdir())
+    if directory is not None and (
+            has_case_directories
+            or (structured_spec and not basis["e2e_test_cases"])):
+        basis = {"spec": basis["spec"], "cases": read_case_designs(directory, spec)}
     encoded = json.dumps(basis, ensure_ascii=False, sort_keys=True,
                          separators=(",", ":"), default=str).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -58,11 +91,13 @@ def _local_reference(url: str, directory: Path, *, image: bool = False) -> Path 
 
 def render_qa_report(markdown: str, data: dict, directory: Path) -> str:
     """检查同源依据与本地引用，输出无需联网加载资源的报告页面。"""
-    recorded = re.search(r"^- 规格与用例摘要：[ \t]*`?([0-9a-f]{64})`?[ \t]*$", markdown, re.M)
+    recorded = re.search(
+        r"^- (?:规格与验收设计摘要|规格与用例摘要)：[ \t]*`?([0-9a-f]{64})`?[ \t]*$",
+        markdown, re.M)
     if recorded is None:
-        raise ValueError("报告缺少“规格与用例摘要”，先执行 feature report basis")
-    if recorded.group(1) != acceptance_basis_digest(data):
-        raise ValueError("报告的 spec / E2E 依据已变化，须核对影响并复验后更新报告")
+        raise ValueError("报告缺少规格与验收设计摘要，先执行 feature report basis")
+    if recorded.group(1) != acceptance_basis_digest(data, directory):
+        raise ValueError("报告的验收依据已变化，须核对影响并验证受影响范围后更新报告")
 
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
     # 让所有引用进入 token，再由统一引用策略显式拒绝非法协议；
@@ -71,7 +106,7 @@ def render_qa_report(markdown: str, data: dict, directory: Path) -> str:
     tokens = parser.parse(markdown)
     sections = [tokens[i + 1].content for i, token in enumerate(tokens)
                 if token.type == "heading_open" and token.tag == "h2"]
-    if sections != list(REPORT_SECTIONS):
+    if sections not in (list(REPORT_SECTIONS), list(CASE_REPORT_SECTIONS), list(LEGACY_REPORT_SECTIONS)):
         raise ValueError("报告二级章节须依次为：" + " / ".join(REPORT_SECTIONS))
 
     navigation = []

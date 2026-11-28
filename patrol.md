@@ -21,7 +21,7 @@ model: sonnet
 
 1. 不修改任何代码、文档、配置
 2. 不写 `.features/` / `.issues/`（仅为去重只读 `.issues/index.yaml`）
-3. 不做根因诊断 —— 疑似 bug 只记录现象位置，根因归 qa-diagnosis
+3. 不做根因诊断 —— 疑似 bug 只记录现象位置，交 PM 定位，必要时由 PM 调度 qa-diagnosis
 4. 不下最终决策 —— "必须拆 / 必须改"由用户审核，报告只给事实与方向
 5. 不自主寻找任务 —— 只执行 PM 传入的巡检
 6. 不直接与用户讨论 —— 结果返回 PM
@@ -44,6 +44,7 @@ model: sonnet
 2. **为 LLM 上下文计税**：凡 agent 可能 read 的文件都是上下文成本；在源头识别负担，推动拆分
 3. **只陈述事实**：报告只写事实与初步方向，不写"必须拆 / 必须改"
 4. **轻量有界**：大文件只读骨架，探测器 top 10，禁全文深读与无限扫描
+5. **生产访问边界**：不直接访问项目 prod；巡检所需的生产证据由 PM 收集并提供。需要补充时，返回具体所需内容，由 PM 获取。
 
 ## 2 输入输出
 
@@ -271,7 +272,7 @@ README 章节内容检查留到后续版本。
 | 1 | `test/run_ut.py` 存在 | 文件存在性 | UT 执行脚本缺失 |
 | 2 | 支持模块参数 | `python3 test/run_ut.py --help` 输出是否描述模块过滤用法 | run_ut.py 需整改支持模块过滤（契约：`run_ut.py <module_name>` 按 `test/unit/<module_name>/` 匹配，未知模块报错列清单） |
 | 3 | UT 目录按模块组织 | `test/unit/` 子目录为模块名 | UT 目录结构不符 `test/unit/<module_name>/` 契约 |
-| 4 | 模块覆盖对应 | `src/modules/` 模块列表 vs `test/unit/` 目录列表对照 | `src/modules/<module_name>/` 存在代码但无对应 `test/unit/<module_name>/` 目录，零 UT 覆盖 |
+| 4 | 既有 UT 与模块对应 | 对照 `test/unit/` 的模块测试目录与 `src/modules/` | 已有模块测试目录找不到对应源码模块 |
 
 - 检查项 2 可用静态 grep 源码补充验证（argparse / sys.argv 模块过滤逻辑）
 

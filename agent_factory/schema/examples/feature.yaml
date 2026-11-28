@@ -8,26 +8,7 @@ background:
   pain_point: "<当前问题、使用场景与影响>"
   benefit: "<完成后用户获得的能力或减少的成本>"
 
-spec:
-  example_module:
-    functions:
-      - id: SPEC-001
-        description: "<触发条件、系统行为与可观察结果>"
-
-e2e_test_cases:
-  - id: E2E-001
-    spec_refs: [SPEC-001]
-    name: "<验收场景名称>"
-    precondition: "<可构造和核验的前置条件>"
-    inputs:
-      input_field: "<符合项目接口契约的输入值>"
-    steps:
-      - "<通过项目真实 CLI、HTTP 或页面入口执行操作>"
-    observations:
-      - check: "<需要观测的输出、状态或持久化结果>"
-        expect: "<依据已确认规格确定的预期结果>"
-    cleanup:
-      - "<删除本次测试产物并恢复前置状态>"
+# SPEC.md 只列场景汇总；各场景规格与验收设计写入 specs/<SPEC 编号>/spec.md，模板见 PM §3.3.4.3。
 
 deploy:
   - "<需要执行的部署操作及完成判据；无需部署时使用空列表>"
@@ -41,10 +22,19 @@ subagent_runs:
     duration_s: 900
   - id: 2
     agent: qa
-    task: 首次验收
+    qa_mode: acceptance
+    task: 验收全部用例
     dispatched_at: "2026-11-13T06:16:00Z"
     result: fail
     duration_s: 420
+    child_runs:
+      - id: 1
+        agent: qa-static
+        task: 设计契约与静态检查
+        dispatched_at: "2026-11-13T06:17:00Z"
+        task_id: example-static-task
+        result: pass
+        duration_s: 100
   - id: 3
     agent: developer
     task: 修复 QA 问题

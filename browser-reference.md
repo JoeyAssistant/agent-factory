@@ -1,11 +1,11 @@
 # Browser Reference
 
 > 浏览器通道的操作手册。所有 agent（PM / QA / developer / qa-diagnosis / patrol）操作浏览器前先读本文。
-> 只写协议与判据，不写项目命令 / 端口 / 地址 / 选择器——那些在 `agent-factory.yaml` 的 `verification:` 段与项目验证资产里。
+> 本文定义公共浏览器入口与核验规则；项目页面地址、业务操作与选择器留在项目验证资产里。
 
 **状态**：重写中。按实际操作的先后顺序逐节定稿。
 
-## 0 常量
+## 0 常量与执行入口
 
 全文只在这一处定义，其余各处直接引用，不重复赋值。
 
@@ -15,9 +15,38 @@
 
 profile 目录不是常量，是规则算出来的，见 2.3 确定 profile 目录。
 
+### 0.1 统一执行入口
+
+所有角色的浏览器业务脚本统一使用 `agent_factory.browser.BrowserSession`。项目验证 Skill 中的浏览器公共脚本也通过它连接，复用同一已核验会话完成操作；不得自行 `launch` / `launch_persistent_context`、另建 CDP 连接或回退到无头浏览器。项目脚本保留业务操作与断言，连接和身份核验由公共入口执行。
+
+通道诊断用以下命令，`<profile>` 按 §2.3 确定：
+
+```bash
+agent-factory browser check --profile '<profile>'
+```
+
+通过时输出实际身份 JSON、退出码为 0；无头、profile / 端口不符、身份字段缺失或通道不可用时退出码为 1；参数错误为 4。命令不启动浏览器；无通道时按 §2 建立，连到错误对象时停止。
+
+业务脚本使用同一公共实现，替换下面的 `<profile>` 与页面地址：
+
+```python
+from agent_factory.browser import BrowserSession
+
+with BrowserSession(profile="<profile>") as browser:
+    page = browser.new_page()
+    page.goto("<页面地址>")
+    # 继续执行项目的页面操作、断言与截图。
+```
+
+`open()` / `with` 进入时自动执行 §1 的身份核验；核验通过前不能创建业务页面。检测 `User-Agent` 及实际 `Command Line` 中的无头标记，检测失败直接抛出 `BrowserError`，不提供跳过检查的参数。不能先执行 `check`，再另起浏览器执行业务脚本。
+
+`with` 退出时自动关闭 `new_page()` 创建的标签页，以及由这些页面打开且可确认来源的标签页或窗口，再断开连接。业务脚本把页面清理交给 `BrowserSession`，不要遍历 `page.context.pages` 关闭标签。首次使用需安装工作流的 `[browser]` 依赖，见 README「公共浏览器入口」。
+
+该入口能拒绝经过它的违规连接；阻止持有任意 shell 权限的进程绕过入口启动 Chrome，需要另外配置系统权限隔离。
+
 ## 1 检测通道
 
-动手前先回答一个问题：**现在有没有一条可用的通道**。
+公共入口自动执行以下检查，agent 根据失败原因处理；无需另写一套检测脚本。
 
 ### 1.1 全局流程
 
@@ -31,13 +60,13 @@ flowchart TD
     R1 -->|连上但无响应| F1b["<b>隧道在、浏览器未起</b><br/>转 2.4 起浏览器"]
     R1 -->|返回 JSON| S2
 
-    S2["<b>1.3 检查是不是无头浏览器</b><br/>读 User-Agent"]
-    S2 --> R2{"不含 HeadlessChrome?"}
+    S2["<b>1.3 检查浏览器标记</b><br/>读 User-Agent / Browser"]
+    S2 --> R2{"字段有效且无 Headless 标记?"}
     R2 -->|否| F2["<b>连错对象</b><br/>停，报用户"]
     R2 -->|是| S3
 
     S3["<b>1.4 检查 profile 与启动参数</b><br/>新标签页打开 chrome://version<br/>读 Profile Path / Command Line"]
-    S3 --> R3{"含本项目 profile<br/>且带调试端口?"}
+    S3 --> R3{"本项目 profile、正确调试端口<br/>且无 --headless?"}
     R3 -->|否| F3["<b>连错身份</b><br/>停，报用户"]
     R3 -->|是| S4
 
@@ -74,17 +103,17 @@ flowchart TD
 
 | 项 | 内容 |
 |---|---|
-| 动作 | 读 1.2 响应里的 `User-Agent` |
-| 判据 | 不含 `HeadlessChrome` |
-| 判据分支 | 含 `HeadlessChrome` → 无头浏览器 → 连错对象，停，报用户<br>不含，是 `Chrome` → 有界面浏览器 → 通过，进 1.4 |
+| 动作 | 读 1.2 响应里的 `User-Agent` 与 `Browser` |
+| 判据 | `User-Agent` 是 Chrome / Chromium 且不含 Headless 标记，`Browser` 也不含 Headless 标记 |
+| 判据分支 | 含 Headless → 无头浏览器 → 停，报用户<br>字段缺失或不符 → 无法核验 → 停，报用户<br>满足 → 进 1.4，继续核实实际启动参数 |
 
 ### 1.4 检查 profile 与启动参数
 
 | 项 | 内容 |
 |---|---|
 | 动作 | 新标签页打开 `chrome://version`，读 `Profile Path` / `Command Line` |
-| 判据 | `Profile Path` 含按 2.3 规则算出的目录名，**且** `Command Line` 带 `--remote-debugging-port=<CDP_PORT>` |
-| 判据分支 | 两项都满足 → 通过，进 1.5<br>任一不满足 → 连错身份，停，报用户 |
+| 判据 | `Profile Path` 含按 2.3 规则算出的目录段；`Command Line` 带唯一的 `--remote-debugging-port=<CDP_PORT>`，且不含 `--headless`（包括 `--headless=new` 等形式） |
+| 判据分支 | 全部满足 → 通过，进 1.5<br>无头、任一不符或字段读不到 → 停，报用户 |
 | 两个字段都看 | 只看 `Profile Path` 能证明身份对，但证明不了调试端口来自这个 profile——Chrome ≥136 在默认目录下静默忽略端口，身份看着对、端口其实来自别处 |
 | 路径比对 | 按路径段，不按后缀：`\` 全换成 `/` → 按 `/` 切段 → 判断含 2.3 算出的目录名 → Windows 忽略大小写 |
 | 目录关系 | `--user-data-dir` 指父目录，`Profile Path` 报的是其下的 `Default` 子目录 |
@@ -106,7 +135,7 @@ Profile Path     <浏览器用户数据目录>/Default
 
 ## 2 建立通道
 
-1 检测通道判定无通道或连错时，本章把通道建出来。
+仅在 §1 判定无通道时建立。检测到无头浏览器或身份不符时停止并报告，不自行替换或重启。
 
 ### 2.1 全局流程
 

@@ -8,6 +8,7 @@ from click.testing import CliRunner
 from agent_factory.cli import main
 from agent_factory.report import REPORT_SECTIONS, acceptance_basis_digest
 from agent_factory.schema.feature import Feature
+from agent_factory.schema.tests.case_samples import write_case
 
 
 def setup_report(tmp_path, monkeypatch):
@@ -21,6 +22,7 @@ def setup_report(tmp_path, monkeypatch):
     (directory.parent / "index.yaml").write_text(yaml.safe_dump({"features": [
         {"id": 1, "title": "001-example", "status": "qa-reviewing", "priority": "P2"}
     ]}))
+    write_case(directory)
     evidence = directory / "evidence" / "round-1"
     evidence.mkdir(parents=True)
     (evidence / "result.txt").write_text("实际结果")
@@ -28,14 +30,13 @@ def setup_report(tmp_path, monkeypatch):
     (evidence / "journey.webm").write_bytes(b"video-placeholder")
     content = (
         "# QA 格式示例\n\n"
-        f"## {REPORT_SECTIONS[0]}\n\n- 规格与用例摘要：{acceptance_basis_digest(data)}\n\n"
+        f"## {REPORT_SECTIONS[0]}\n\n- 规格与用例摘要：{acceptance_basis_digest(data, directory)}\n\n"
         f"## {REPORT_SECTIONS[1]}\n\n"
         "| 规格 | 结果 |\n|---|---|\n| SPEC-001 | 未验证 |\n\n"
         f"## {REPORT_SECTIONS[2]}\n\n"
         "![操作后的状态](evidence/round-1/state.png)\n\n"
         "[操作录屏](evidence/round-1/journey.webm)\n\n"
         "[原始结果](evidence/round-1/result.txt)\n\n"
-        f"## {REPORT_SECTIONS[3]}\n\n无\n"
     )
     (directory / "QA-REPORT.md").write_text(content)
     return directory, data, content
@@ -47,7 +48,7 @@ def test_basis_and_render_keep_markdown_and_feature_unchanged(tmp_path, monkeypa
     runner = CliRunner()
     basis = runner.invoke(main, ["feature", "report", "basis", "1"])
     assert basis.exit_code == 0
-    assert basis.output.strip() == acceptance_basis_digest(data)
+    assert basis.output.strip() == acceptance_basis_digest(data, directory)
     result = runner.invoke(main, ["feature", "report", "render", "1"])
     assert result.exit_code == 0, result.output
     output = (directory / "QA-REPORT.html").read_text()

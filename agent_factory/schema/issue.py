@@ -103,7 +103,7 @@ class Issue(BaseModel):
     flow: Optional[str] = Field(None,
         description="流程与问题点：用户做了什么 → 系统依次做了什么（每步耗时/结果、标正常/异常），并指认问题点在哪一步；自由文本，不写代码细节")
 
-    # QA 诊断产出（提案，PM 确认后写入）
+    # PM 核验并保存诊断内容；业务结论经用户确认，analysis 供内部查证
     root_cause: Optional[str] = Field(None,
         description="根因结论：回答问题点为什么如此；单段按可读宽度换行；不写证据、文件路径、推理过程")
     analysis: Optional[list[AnalysisItem]] = Field(None,

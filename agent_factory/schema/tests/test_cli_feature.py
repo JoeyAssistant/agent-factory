@@ -1,5 +1,7 @@
 # agent_factory/schema/tests/test_cli_feature.py
+import json
 import pytest
+from agent_factory.schema.tests.case_samples import write_case
 import yaml
 from pathlib import Path
 from click.testing import CliRunner
@@ -624,8 +626,8 @@ def test_feature_transition_draft_to_designing_requires_background(tmp_path, mon
     assert idx["features"][0]["status"] == "designing"
 
 
-def test_feature_transition_designing_to_approved_requires_spec_only(tmp_path, monkeypatch):
-    """designing → approved 只要求 spec；e2e_test_cases 可为空（无 E2E 场景的需求）。"""
+def test_feature_transition_designing_to_approved_requires_spec_and_case(tmp_path, monkeypatch):
+    """每条新规格有同编号 case.md 才能进入 approved。"""
     monkeypatch.chdir(tmp_path)
     _setup_feature_with_background(tmp_path)
     # Transition to designing first
@@ -641,14 +643,18 @@ def test_feature_transition_designing_to_approved_requires_spec_only(tmp_path, m
     spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
     runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
-    # e2e_test_cases 为空也应能进入 approved
+    # 仅有规格不能进入 approved；YAML 用例不替代 Markdown 用例。
+    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
+    assert result.exit_code == 1, result.output
+    assert "case.md" in result.output
+    write_case(tmp_path / ".features" / "001-test-feature")
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
     assert result.exit_code == 0, result.output
     assert "designing → approved" in result.output
 
 
 def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, monkeypatch):
-    """非空 e2e_test_cases 中每条用例必须声明非空 cleanup 才能进入 approved。"""
+    """case.md 必须有清理步骤或明确写不适用。"""
     monkeypatch.chdir(tmp_path)
     _setup_feature_with_background(tmp_path)
     runner = CliRunner()
@@ -658,18 +664,14 @@ def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, mon
     spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
     runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
 
-    # 历史/手写数据：用例缺少 cleanup
-    feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
-    data = load_yaml(feat_file)
-    data["e2e_test_cases"] = [{"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "t1", "precondition": "p", "steps": ["s"], "observations": [{"check": "结果", "expect": "保存成功"}]}]
-    feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
+    case = write_case(tmp_path / ".features" / "001-test-feature")
+    case.write_text(case.read_text().split("## 4 清理")[0] + "## 4 清理\n")
 
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
     assert result.exit_code == 1
-    assert "cleanup 为空" in result.output
+    assert "清理" in result.output
 
-    data["e2e_test_cases"][0]["cleanup"] = ["rm -f /tmp/qa-t1"]
-    feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
+    case.write_text(case.read_text() + "\n不适用\n")
 
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
     assert result.exit_code == 0, result.output

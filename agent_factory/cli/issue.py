@@ -321,7 +321,7 @@ def _has_text(value: str | None) -> bool:
 
 
 def _missing_diagnosis(issue: Issue) -> list[str]:
-    """Return missing diagnosis-field messages (qa proposes, PM confirms and writes).
+    """Return missing diagnosis-field messages (PM diagnoses, user confirms).
 
     ``fix_plan.quick_fix`` is deliberately not required: a quick fix is optional,
     and writing only a stopgap must not pass as a completed diagnosis.
@@ -330,10 +330,10 @@ def _missing_diagnosis(issue: Issue) -> list[str]:
     for field in ("root_cause", "log_gap"):
         if not _has_text(getattr(issue, field)):
             missing.append(
-                f"{field} is empty (qa-diagnosis proposes, PM confirms and fills)")
+                f"{field} is empty (PM prepares, user confirms, PM fills)")
     if not _has_text(issue.fix_plan.permanent_fix if issue.fix_plan else None):
         missing.append(
-            "fix_plan.permanent_fix is empty (qa-diagnosis proposes, PM confirms and fills)")
+            "fix_plan.permanent_fix is empty (PM prepares, user confirms, PM fills)")
     return missing
 
 
@@ -487,7 +487,7 @@ def convert(issue_id: int, slug: str) -> None:
     """Convert issue to feature and close it as converted_to_feature.
 
     Requires the issue to be in_progress with root_cause + fix_plan.permanent_fix
-    + log_gap filled (qa-diagnosis proposes, PM confirms).
+    + log_gap filled (PM prepares the diagnosis, user confirms).
     Creates a feature from user_input and links source_issue.
     """
     import re
