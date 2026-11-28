@@ -315,6 +315,7 @@ agent-workspace/
 | `qa-static.md` | 本轮静态检查角色，只向 QA 返回分项结果；E2E 由 QA 直接执行，UT 由 developer 执行 |
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
 | `poc.md` | POC subagent 定义，负责技术可行性分析和验证 |
+| [claude-workflow-monitor](skills/claude-workflow-monitor/SKILL.md) | 在独立会话中观察 PM 与 subagent，分析耗时、返工和工作流改进点 |
 
 ## Schema 模块
 
