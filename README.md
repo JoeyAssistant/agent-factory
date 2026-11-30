@@ -169,16 +169,18 @@ pm() {
 
 ### 公共浏览器入口
 
-浏览器操作额外安装 Playwright 客户端；只连接现有 Chrome，无需下载 Playwright 浏览器：
+PM 与当前承担 tester 职责的 QA 优先使用 Playwright CLI，连接已有的有界面 Chrome。固定版本、Node.js 要求与安装命令统一见 [browser-reference.md](browser-reference.md) §0.2；核对实际 `playwright-cli --version`，不要混用旧 alpha 版本。连接已有 Chrome 无需另行下载浏览器。
 
 ```bash
-python3 -m pip install -e '<agent-factory路径>[browser]'
-agent-factory browser check --profile '<profile>'
+playwright-cli --version
+playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
 ```
 
-`<profile>` 按 `browser-reference.md` §2.3 确定。所有角色及项目验证 Skill 的浏览器脚本通过 `agent_factory.browser.BrowserSession` 连接；连接时自动核验实际 User-Agent、启动参数、profile 与端口，拒绝无头和无法核验的会话。业务操作必须使用该会话；单独运行 `check` 不替代操作脚本的核验。调用示例和通道建立方法见 `browser-reference.md` §0.1 / §2。
+`<CDP_PORT>`、`<profile>` 按公共手册确定。attach 后在同一 CLI 会话核验身份，再创建业务测试页；常规操作用原生命令，多步骤流程与断言用同会话 `run-code`，确有必要才使用独立 SDK / runner。证据及时写到本轮目录，退出时清理本轮页面并 detach。具体规则与示例见公共手册 §0 / §1 / §2。
 
-部署时同时更新 CLI 包和角色 / 手册。项目验证 Skill 如果已有浏览器连接封装，将其连接部分改为调用 `BrowserSession`，业务操作与断言保留。
+部署时同步 PM、QA 与公共手册。使用者按 PM §3.3.4.4 / QA §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
+
+独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
 
 ### QA 验收报告
 

@@ -36,6 +36,7 @@ graph TD
 
 - **职责清晰**：按独立业务能力划分模块，在模块 `README.md` 中明确功能、职责与依赖关系。
 - **公开接口协作**：其他层及其他模块通过本模块 `__init__.py` 的公开符号调用能力，不访问内部实现或私有符号。
+- **模块 UT。** 通过本模块公开 API 验证 `api.md` 约定的可观察行为。
 - **数据结构与接口一致**：业务数据结构以本模块 `schema.md` 为准，`api.md` 的接口定义、`schema.py` 与调用方使用的数据结构保持一致；具体规则见第 4 章。
 
 #### 1.1.3 代码与文档约定
@@ -163,6 +164,8 @@ CLI 通过正常的包导入调用 Module 公开接口，不在 CLI 中计算目
 
 - **公开接口调用**：直接 import Module `__init__.py` 的公开符号，不经过 CLI，不访问内部实现或私有符号。
 - **按功能职责划分 Service**：职责相关、接口和处理流程紧密关联的功能组织在同一个 Service 中；职责明显不同的功能分别组织。业务对象、生命周期和调用场景作为划分参考。
+- **Service API 与 HTTP 适配分层。** Service API 接收普通 Python 参数，调用 Module 公开接口完成编排和结果转换。HTTP 路由负责请求解析、HTTP 参数校验、鉴权、限流、异常到状态码的映射及响应封装。
+- **导入隔离。** 导入 Service 公开 API 时，只加载该 API 所需的实现与依赖。HTTP 路由在注册时加载，应用显式完成各 Service 的装配。
 - **契约一致**：请求、响应与状态码以对应 Service 的 OpenAPI 文档为准，处理流程以 API 说明文档为依据；调用 Module 时遵循其公开接口契约。
 
 #### 1.4.3 代码与文档约定
@@ -170,7 +173,9 @@ CLI 通过正常的包导入调用 Module 公开接口，不在 CLI 中计算目
 | 内容 | 路径 | 说明 |
 |------|------|------|
 | 进程入口 | `src/backend/app.py` | 注册各 Service 的路由 |
-| Service 源码 | `src/backend/<service_name>/` | HTTP 端点与编排逻辑，内部文件按实际需要组织 |
+| Service 包入口 | `src/backend/<service_name>/__init__.py` | 导出公开 Python API |
+| Service API | `src/backend/<service_name>/api.py` | 编排与结果转换，复杂实现可按职责拆分 |
+| HTTP 路由 | `src/backend/<service_name>/routes.py` 或 `routes/` | HTTP 适配，多个职责组可拆为 `routes/` 下的文件 |
 | Backend 总览 | `doc/backend/README.md` | Service 注册表、启动与路由、进程级配置 |
 | Service 文档 | `doc/backend/<service_name>/` | 职责、HTTP 契约与 API 实现说明 |
 
@@ -560,6 +565,9 @@ def <签名>:
 
     返回:
         <说明>
+
+    异常:
+        <ExceptionName>: <触发条件>
     """
 ```
 
@@ -575,9 +583,6 @@ def <签名>:
 <mermaid 内容：时序图或流程图，按内容选择>
 ```
 
-
-    异常:
-        <ExceptionName>: <触发条件>
 #### 1.1.3 异常
 
 | 异常类型 | 定义归属 | 触发条件 |

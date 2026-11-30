@@ -1,9 +1,7 @@
 # Browser Reference
 
 > 浏览器通道的操作手册。所有 agent（PM / QA / developer / qa-diagnosis / patrol）操作浏览器前先读本文。
-> 本文定义公共浏览器入口与核验规则；项目页面地址、业务操作与选择器留在项目验证资产里。
-
-**状态**：重写中。按实际操作的先后顺序逐节定稿。
+> 本文定义 Playwright CLI 的使用、通道核验与会话清理规则；项目页面地址、业务操作与选择器留在项目验证资产里。
 
 ## 0 常量与执行入口
 
@@ -12,41 +10,103 @@
 | 常量 | 值 | 含义 | 用在 |
 |---|---|---|---|
 | `CDP_PORT` | `9222` | 调试端口。本机模式由 agent 传给浏览器，远程模式由用户传给浏览器，隧道两端也用同一个值 | 1.2 检查端口、2.4 起浏览器、2.5 建反向隧道 |
+| `PLAYWRIGHT_CLI_VERSION` | `0.1.25` | 已实测的 `@playwright/cli` 版本；安装时替换为此值 | 0.2 工具准备 |
 
 profile 目录不是常量，是规则算出来的，见 2.3 确定 profile 目录。
 
-### 0.1 统一执行入口
+### 0.1 工具选择原则
 
-所有角色的浏览器业务脚本统一使用 `agent_factory.browser.BrowserSession`。项目验证 Skill 中的浏览器公共脚本也通过它连接，复用同一已核验会话完成操作；不得自行 `launch` / `launch_persistent_context`、另建 CDP 连接或回退到无头浏览器。项目脚本保留业务操作与断言，连接和身份核验由公共入口执行。
+PM、QA（当前承担 tester 的执行验收职责）及其他浏览器使用者，按以下顺序选择；项目验证 Skill 的脚本也遵守同一规则：
 
-通道诊断用以下命令，`<profile>` 按 §2.3 确定：
+| 优先级 | 方式 | 使用要求 |
+|---|---|---|
+| 1 | Playwright CLI 原生命令 | 导航、快照、点击、填写、上传、截图、网络取证等已有命令直接复用，不再自写通用封装。 |
+| 2 | 同一 CLI 会话的 `run-code` / `run-code --filename` | 多步骤业务流程、等待、复杂定位与业务断言可用 Playwright API 编写，复用 CLI 已连接的 `page`；不在代码中重新连接或启动浏览器。 |
+| 3 | 独立 Playwright SDK / 测试 runner | 只有前两种方式无法满足具体要求，或已有完整 runner 能力确有必要时使用；记录缺少的能力及实际验证结果，不以「已有 Python 脚本」作为继续使用的理由。 |
+
+临时交互使用本次快照的元素引用，页面变化后重新取得；长期复用脚本使用稳定的 role、label、test id 等定位，不保存 `e17`、`f1e3` 等当次编号。稳定流程可以合并为一次 `run-code`，避免每一步都交给 LLM 重新判断。项目预期由场景文件传入，不修改预期来迁就实现。
+
+### 0.2 工具准备
+
+先运行 `playwright-cli --version`，与 §0 表中版本核对，再按需查 `playwright-cli --help <command>`。缺失或版本不符时，优先使用项目固定版本的安装；需要安装时使用：
 
 ```bash
-agent-factory browser check --profile '<profile>'
+npm install -g @playwright/cli@<PLAYWRIGHT_CLI_VERSION>
+playwright-cli --version
 ```
 
-通过时输出实际身份 JSON、退出码为 0；无头、profile / 端口不符、身份字段缺失或通道不可用时退出码为 1；参数错误为 4。命令不启动浏览器；无通道时按 §2 建立，连到错误对象时停止。
+需要 Node.js 20 或更高版本。实际能力以固定版本的 `--help` 为准，不混用旧 alpha 命令或其他版本文档；不能把 `npx playwright test` 当作这里的 `playwright-cli`。安装失败记录原因，不静默切回 SDK。CLI 连接已有 Chrome 时，无需另行下载浏览器。
 
-业务脚本使用同一公共实现，替换下面的 `<profile>` 与页面地址：
+### 0.3 指定会话、核验身份与清理
 
-```python
-from agent_factory.browser import BrowserSession
+1. 按 §1.2、§1.3 被动检测既有 CDP；只有确实无通道时才按 §2 建立，不用 `open` 自动启动另一个浏览器代替既有通道。
+2. 选择本任务独有的命名会话（如 `pm-feature-<NNN>`、`qa-feature-<NNN>-round-<N>`），后续每条命令都带同一 `-s=<session>`。CLI 命令在 feature worktree 执行，核对前端与 backend 来自本次工作区。
 
-with BrowserSession(profile="<profile>") as browser:
-    page = browser.new_page()
-    page.goto("<页面地址>")
-    # 继续执行项目的页面操作、断言与截图。
+```bash
+playwright-cli -s=<session> attach --cdp=http://127.0.0.1:<CDP_PORT>
+playwright-cli -s=<session> tab-list
+playwright-cli -s=<session> run-code --filename=<身份核验脚本绝对路径>
 ```
 
-`open()` / `with` 进入时自动执行 §1 的身份核验；核验通过前不能创建业务页面。检测 `User-Agent` 及实际 `Command Line` 中的无头标记，检测失败直接抛出 `BrowserError`，不提供跳过检查的参数。不能先执行 `check`，再另起浏览器执行业务脚本。
+3. 身份核验脚本在此 CLI 会话内按 §1.4 新建 `chrome://version` 检查页，核验后按 §1.5 关闭。下面是可复用的 `run-code` 文件内容，替换 `<profile>` 与 `<CDP_PORT>` 后使用；输入取本项目配置及 §0 / §2.3，不从当前浏览器身份反推预期：
 
-`with` 退出时自动关闭 `new_page()` 创建的标签页，以及由这些页面打开且可确认来源的标签页或窗口，再断开连接。业务脚本把页面清理交给 `BrowserSession`，不要遍历 `page.context.pages` 关闭标签。首次使用需安装工作流的 `[browser]` 依赖，见 README「公共浏览器入口」。
+```javascript
+async page => {
+  const expectedProfile = '<profile>';
+  const expectedPort = Number('<CDP_PORT>');
+  const check = await page.context().newPage();
+  try {
+    await check.goto('chrome://version', { timeout: 10000 });
+    const actual = await check.evaluate(() => ({
+      userAgent: navigator.userAgent,
+      profilePath: document.querySelector('#profile_path')?.textContent?.trim(),
+      commandLine: document.querySelector('#command_line')?.textContent?.trim()
+    }));
+    if (!/Chrome\/|Chromium\//i.test(actual.userAgent) || /headless/i.test(actual.userAgent)
+        || !actual.profilePath || !actual.commandLine)
+      throw new Error('浏览器身份字段不完整或不是有界面 Chrome');
+    const segments = actual.profilePath.replace(/\\/g, '/').split('/');
+    const windows = actual.profilePath.includes('\\') || /^[a-z]:\//i.test(actual.profilePath);
+    const matches = windows
+      ? segments.some(s => s.toLowerCase() === expectedProfile.toLowerCase())
+      : segments.includes(expectedProfile);
+    const ports = [...actual.commandLine.matchAll(/(?:^|\s)["']?--remote-debugging-port(?:=|\s+)["']?(\d+)(?=[\s"']|$)/g)]
+      .map(m => Number(m[1]));
+    if (!matches || /(?:^|\s)["']?--headless(?:[=\s"']|$)/i.test(actual.commandLine)
+        || ports.length !== 1 || ports[0] !== expectedPort)
+      throw new Error('浏览器 profile、端口或有界面要求不符');
+    return actual;
+  } finally {
+    await check.close();
+  }
+}
+```
 
-该入口能拒绝经过它的违规连接；阻止持有任意 shell 权限的进程绕过入口启动 Chrome，需要另外配置系统权限隔离。
+4. 核验通过后才新建业务测试页，记录本任务创建的页面及弹页；所有操作、断言与取证使用同一会话。切换 CDP、重新 attach 或 daemon 重建后，重新核验并确认标签归属；不能用独立 `agent-factory browser check` 的结果替代此会话的核验。
+
+```bash
+playwright-cli -s=<session> tab-new <本次工作区页面URL>
+playwright-cli -s=<session> snapshot
+playwright-cli -s=<session> run-code --filename=<业务操作与断言脚本绝对路径>
+playwright-cli -s=<session> screenshot --filename=<本轮证据文件绝对路径>
+```
+
+5. pass / fail / 中断均先保存证据并清理场景数据，再关闭本任务创建的标签及确认归属的弹页，最后 `playwright-cli -s=<session> detach`。CLI 不提供 `BrowserSession` 的自动页面清理保证，项目方法须使用 `finally` 或等效兜底；不关闭用户已有页面，不调用 `close-all` / `kill-all`。共享 CDP 的命名会话仍共享浏览器数据与部分状态，动态操作继续受 E2E 锁约束，不并行运行多个控制器。
+
+SDK 确有必要时，独立 Python 脚本继续使用 `agent_factory.browser.BrowserSession` 核验连接与清理页面，不自行 `launch`、另连未经核验的 CDP 或回退到无头浏览器。CLI 与 SDK 是两种执行路径，不要求 CLI 经过 Python 类。
+
+### 0.4 断言、证据与效率
+
+- **断言明确失败**：`eval` 返回 `false` 仍可能 exit 0；业务断言不满足须抛出错误或由明确的判定器返回失败。等待用场景规定的完成条件和超时，不用固定 sleep；保留首次失败，不靠重跑成功覆盖。
+- **及时取证**：按场景要求在关键状态截图，复杂交互可启停 `tracing-start` / `tracing-stop`。API 证据优先用 `requests` 定位请求，再用 `request` / `response-body` 保存实际方法、URL、状态码与正文；只有请求列表或成功提示不足以证明业务结果。实际文件写到 PM 指定的本轮证据目录，不留在 CLI 默认输出目录后漏报或被清理。
+- **远程文件核实内容**：agent 与 Chrome 不在同一机器时，上传验证实际读取或提交的内容，下载验证可访问文件的落盘位置与内容；文件名或命令成功不等于传输成功。能力不足先核实 CLI 的 `run-code` 或 runner，不能悄悄把下载验收改成直接 HTTP 获取文件。
+- **维护项目方法**：首次使用本轮相关的旧浏览器方法前，按上述优先级改造，并更新项目 Skill 的入口、依赖、调用示例和清理说明。保留业务操作、判据和产物要求；只迁移本轮适用方法及其必要依赖。改造后实际运行，记录方法路径、CLI 版本、调用与产物；下一角色复用同一版本。具体维护与交接职责见 PM §3.3.4.4、QA §4。
+
+以上是操作规范和会话内核验，不能阻止持有任意 shell / 写权限的进程绕过。独立的执行记录与验收校验 CLI 尚未提供，不声称已经实现自动验收门禁。
 
 ## 1 检测通道
 
-公共入口自动执行以下检查，agent 根据失败原因处理；无需另写一套检测脚本。
+按 §0.3 在实际操作的 CLI 会话中完成以下检查，复用项目已验证的核验脚本；失败时按原因处理。
 
 ### 1.1 全局流程
 
@@ -192,7 +252,7 @@ flowchart TD
 
 | 项 | 内容 |
 |---|---|
-| 规则 | `chrome-agent-<project>`，`<project>` = 项目工作区目录名；配置 `profile` 有值时直接用它 |
+| 规则 | `chrome-agent-<project>`，`<project>` = 项目主仓目录名，不用 feature worktree 目录名；配置 `profile` 有值时直接用它 |
 | 根目录 | Windows `%LOCALAPPDATA%`<br>macOS `~/Library/Application Support`<br>Linux `~/.config` |
 | 禁止 | 不得用 Chrome 默认目录——≥136 在默认目录下静默忽略调试端口，端口不监听也不报错 |
 | 产出 | 目录名，进 2.4 |
