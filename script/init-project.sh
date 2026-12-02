@@ -80,7 +80,7 @@ if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
 fi
 
 # 3. subagents
-cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/qa.md" "$SCRIPT_DIR/qa-static.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/poc.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" .claude/agents/
+cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/tester.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/poc.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" .claude/agents/
 
 # 4. PM system prompt（随项目仓走，远程部署时启动命令自包含）
 cp "$SCRIPT_DIR/agent-pm.md" .claude/agents/
@@ -125,7 +125,7 @@ fi
 
 echo ""
 echo "部署完成："
-echo "  .claude/agents/{developer,qa,qa-static,qa-diagnosis,poc,patrol,patrol-py-lint}.md   subagents"
+echo "  .claude/agents/{developer,tester,qa-diagnosis,poc,patrol,patrol-py-lint}.md   subagents"
 echo "  .claude/agents/agent-pm.md   PM system prompt"
 echo "  .claude/agents/{design-reference.md,agent-architecture.drawio}   PM 设计参考"
 echo "  .claude/agents/browser-reference.md   浏览器通道手册（所有 agent 共用）"

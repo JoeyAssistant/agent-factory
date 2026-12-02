@@ -212,7 +212,7 @@ def test_feature_status_enum_values():
 
 
 def _valid_subagent_run():
-    return dict(id=1, agent="qa", task="验收全部用例", dispatched_at="2026-11-13T14:00:00+08:00")
+    return dict(id=1, agent="tester", task="验收全部用例", dispatched_at="2026-11-13T14:00:00+08:00")
 
 
 def test_subagent_run_normalizes_timestamp_to_utc_and_roundtrips():

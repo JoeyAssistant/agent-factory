@@ -78,7 +78,7 @@ def test_basis_changes_with_case_and_ignores_results_evidence_and_runs(project):
     (round_dir / "evidence").mkdir(parents=True)
     (round_dir / "result.md").write_text("PASS")
     (round_dir / "evidence" / "response.json").write_text('{"result": "ok"}')
-    data["subagent_runs"] = [{"id": 1, "agent": "qa", "task": "验收用例",
+    data["subagent_runs"] = [{"id": 1, "agent": "tester", "task": "验收用例",
                               "dispatched_at": "2026-11-26T06:00:00Z"}]
     dump_yaml(directory / "FEATURE.yaml", Feature.model_validate(data))
     unchanged = runner.invoke(main, command)

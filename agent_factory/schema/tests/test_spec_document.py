@@ -117,7 +117,7 @@ def test_basis_tracks_spec_document_and_ignores_execution_outputs(project):
     (round_dir / "evidence").mkdir(parents=True)
     (round_dir / "result.md").write_text("PASS", encoding="utf-8")
     (round_dir / "evidence" / "response.json").write_text('{}', encoding="utf-8")
-    data["subagent_runs"] = [{"id": 1, "agent": "qa", "task": "验收",
+    data["subagent_runs"] = [{"id": 1, "agent": "tester", "task": "验收",
                               "dispatched_at": "2026-11-27T06:00:00Z"}]
     dump_yaml(directory / "FEATURE.yaml", data)
     unchanged = runner.invoke(main, command)
@@ -148,7 +148,7 @@ def test_new_report_template_accepts_spec_digest_and_detects_drift(project):
     digest = acceptance_basis_digest(data, directory)
     report = directory / "QA-REPORT.md"
     report.write_text(
-        "# QA报告\n\n## 1 验收结论\n\n"
+        "# tester报告\n\n## 1 验收结论\n\n"
         f"- 规格与验收设计摘要：{digest}\n\n"
         "## 2 场景验收结果\n\nSPEC-001 PASS\n\n## 3 其他检查\n\n无\n",
         encoding="utf-8")

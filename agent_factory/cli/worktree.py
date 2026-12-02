@@ -193,7 +193,7 @@ def list_worktrees(fmt: str) -> None:
 def remove(feature_id: int, force: bool) -> None:
     """移除 feature 绑定的 worktree（校验 done）+ 删除分支 + 清 FEATURE.yaml 记录.
 
-    正常路径（QA pass → 合入完成，merge 或 PR 已合入）后调用。worktree 有未提交改动或
+    正常路径（tester pass → 合入完成，merge 或 PR 已合入）后调用。worktree 有未提交改动或
     未跟踪文件时 git 会拒绝删除，确认无价值后用 --force。分支已不存在（如 PR 合入后
     平台删除源分支）时跳过删除，不报错。
     """

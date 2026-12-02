@@ -84,7 +84,7 @@ class WorktreeInfo(BaseModel):
         description="基线分支（创建时的 --base 值）；历史记录可能缺失")
 
 
-FeatureSubagent = Literal["developer", "qa", "poc"]
+FeatureSubagent = Literal["developer", "tester", "poc"]
 SubagentResult = Literal["complete", "pass", "fail", "lock_busy", "interrupted"]
 QaCheckAgent = Literal["qa-static"]
 QaCheckResult = Literal["pass", "fail", "lock_busy", "interrupted"]
@@ -124,7 +124,7 @@ class TimedRun(BaseModel):
 
 
 class QaCheckRun(TimedRun):
-    """QA 统筹的一次分项检查；重试保留独立记录。"""
+    """tester 统筹的一次分项检查；重试保留独立记录。"""
     # 下线角色仅兼容已有执行记录；CLI 不接受新增此类子任务。
     agent: Union[QaCheckAgent, Literal["qa-ut", "qa-e2e"]]
     task_id: Optional[str] = Field(None, min_length=1,
@@ -141,13 +141,13 @@ class QaCheckRun(TimedRun):
 class SubagentRun(TimedRun):
     """一条归属于 feature 的 subagent 调度记录。"""
     # 下线的设计评审仅保留历史文件读取兼容，不属于新调度的角色或模式。
-    agent: Union[FeatureSubagent, Literal["qa-design-review"]]
+    agent: Union[FeatureSubagent, Literal["qa", "qa-design-review"]]
     qa_mode: Optional[Union[QaMode, Literal["e2e-design-review"]]] = Field(None,
-        description="正式 QA 验收标记；兼容已下线设计评审的历史记录")
+        description="正式 tester 验收标记；兼容已下线设计评审的历史记录")
     basis_digest: Optional[str] = Field(None, pattern=r"^[0-9a-f]{64}$",
         description="已下线设计评审的历史依据摘要，不参与状态流转")
     child_runs: list[QaCheckRun] = Field(default_factory=list,
-        description="QA 分项 subagent 记录；不计入顶层耗时汇总")
+        description="tester 分项 subagent 记录；不计入顶层耗时汇总")
 
     @property
     def is_e2e_design_review(self) -> bool:
@@ -156,8 +156,8 @@ class SubagentRun(TimedRun):
 
     @model_validator(mode="after")
     def _qa_children(self):
-        if self.qa_mode is not None and self.agent != "qa":
-            raise ValueError("qa_mode is only supported for qa")
+        if self.qa_mode is not None and self.agent not in ("tester", "qa"):
+            raise ValueError("qa_mode is only supported for tester or legacy qa")
         if self.is_e2e_design_review:
             if self.basis_digest is None:
                 raise ValueError("E2E design review requires basis_digest")
@@ -167,18 +167,18 @@ class SubagentRun(TimedRun):
                 raise ValueError("E2E design review result must be pass, fail or interrupted")
         elif self.basis_digest is not None:
             raise ValueError("basis_digest is only supported for E2E design review")
-        if self.child_runs and self.agent != "qa":
-            raise ValueError("child_runs are only supported for qa")
+        if self.child_runs and self.agent not in ("tester", "qa"):
+            raise ValueError("child_runs are only supported for tester or legacy qa")
         ids = [run.id for run in self.child_runs]
         if len(ids) != len(set(ids)):
-            raise ValueError("child run ids must be unique within a QA run")
+            raise ValueError("child run ids must be unique within a tester run")
         task_ids = [run.task_id for run in self.child_runs if run.task_id is not None]
         if len(task_ids) != len(set(task_ids)):
-            raise ValueError("child task_ids must be unique within a QA run")
+            raise ValueError("child task_ids must be unique within a tester run")
         # 同类检查重试时，以末次执行判定；历史失败保留供演进分析。
         latest = {run.agent: run for run in sorted(self.child_runs, key=lambda run: run.id)}
         if self.result == "pass" and any(run.result != "pass" for run in latest.values()):
-            raise ValueError("QA pass requires each latest child check to pass")
+            raise ValueError("tester pass requires each latest child check to pass")
         return self
 
 

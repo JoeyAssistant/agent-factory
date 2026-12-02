@@ -1,4 +1,4 @@
-"""QA 报告工具；输入与输出均位于主仓 feature 目录。"""
+"""tester 报告工具；输入与输出均位于主仓 feature 目录。"""
 from __future__ import annotations
 
 import sys
@@ -12,7 +12,7 @@ from agent_factory.report import acceptance_basis_digest, render_qa_report
 
 @click.group("report")
 def report_group() -> None:
-    """QA 报告：basis 读取验收依据摘要，render 从 Markdown 生成 HTML。
+    """tester 报告：basis 读取验收依据摘要，render 从 Markdown 生成 HTML。
 
     HTML 是展示格式，不产生独立验收结论。所有文件位于主仓 Feature Directory。
     """
@@ -57,7 +57,7 @@ def render(feature_id: int) -> None:
     """将 QA-REPORT.md 生成同目录 QA-REPORT.html。
 
     检查章节、规格与验收设计摘要、本地引用文件。缺失或依据已变化 exit 1；
-    不修改 Markdown / FEATURE.yaml，不执行产品测试，不等同于 QA 通过。
+    不修改 Markdown / FEATURE.yaml，不执行产品测试，不等同于 tester 通过。
     图片用 Markdown 图片语法；本地 mp4 / webm / ogg 链接自动显示为可播放录屏。
     """
     directory, data = _load_basis(feature_id)

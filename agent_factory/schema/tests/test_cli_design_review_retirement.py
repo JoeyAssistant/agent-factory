@@ -69,7 +69,7 @@ def test_approve_does_not_require_review_or_matching_historical_basis(feature_pr
 
 @pytest.mark.parametrize("args", [
     ["--agent", "qa-design-review"],
-    ["--agent", "qa", "--qa-mode", "e2e-design-review"],
+    ["--agent", "tester", "--qa-mode", "e2e-design-review"],
 ])
 def test_retired_dispatch_is_rejected_without_writing(feature_project, args):
     runner, path, index = feature_project
@@ -90,7 +90,7 @@ def test_historical_records_remain_readable_and_normal_dispatch_works(feature_pr
         response = runner.invoke(main, ["feature", "show", "1", "--format", output_format])
         assert response.exit_code == 0, response.output
         assert record["agent"] in response.output
-    response = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "qa",
+    response = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "tester",
                                     "--qa-mode", "acceptance", "--task", "验收全部用例"])
     assert response.exit_code == 0, response.output
     assert json.loads(response.output)["id"] == 2
@@ -144,6 +144,6 @@ def test_deployment_preserves_project_roles_and_config(tmp_path):
                               capture_output=True, text=True)
     assert response.returncode == 0, response.stdout + response.stderr
     assert all(asset.read_text() == "project role prompt" for asset in project_roles)
-    for role in ("agent-pm", "developer", "qa", "qa-static"):
+    for role in ("agent-pm", "developer", "tester"):
         assert (agents / f"{role}.md").is_file()
     assert config.read_text() == "base_branch: origin/custom\n"

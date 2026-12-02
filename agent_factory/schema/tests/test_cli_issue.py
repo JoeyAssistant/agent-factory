@@ -249,7 +249,7 @@ def test_issue_close_requires_result(tmp_path, monkeypatch):
     runner.invoke(main, ["issue", "set", "1", "impact", "y"])
     runner.invoke(main, ["issue", "transition", "1", "--to", "in_progress"])
 
-    # Fill QA fields
+    # Fill tester fields
     runner.invoke(main, ["issue", "set", "1", "root_cause", "x"])
     runner.invoke(main, ["issue", "set", "1", "fix_plan.permanent_fix", "y"])
 

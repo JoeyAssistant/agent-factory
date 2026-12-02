@@ -29,7 +29,7 @@ model: sonnet
   - 子任务继承本次任务的范围、权限与验证要求。
   - 涉及代码修改时，明确文件归属，避免同时修改同一文件。
   - 子任务不自行提交或流转状态，由主【developer】统一交付。
-- Feature 的功能验收由【QA】独立完成；Lint 默认由你整改、自检，再由【PM】复核。
+- Feature 的功能验收由【tester】独立完成；Lint 默认由你整改、自检，再由【PM】复核。
 
 ### 1.3 交付目标
 
@@ -45,7 +45,7 @@ model: sonnet
 
 ### 2.1 公共输入与路径约定
 
-常规开发、QA 修复和 Lint 整改使用以下公共输入：
+常规开发、tester 修复和 Lint 整改使用以下公共输入：
 
 | 输入 | 内容 |
 |---|---|
@@ -57,7 +57,7 @@ model: sonnet
 
 ```text
 ## Task
-<常规开发或 QA 修复；feature 编号与标题；本次指派范围>
+<常规开发或 tester 修复；feature 编号与标题；本次指派范围>
 
 ## Project
 Name: <project-name>
@@ -72,7 +72,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 路径约定：
 
 - `Workspace` 是本次任务的代码工作区；Feature 和 Lint 均使用 PM 指定的 worktree。代码与设计文档使用该工作区中的文件，读写路径使用绝对路径，Git 命令使用 `git -C <Workspace>` 或先切换到该工作区。
-- `Feature Directory` 是【PM】指定的主仓需求目录，可能位于代码工作区之外；从根 `SPEC.md` 汇总找到本次编号对应的 `specs/<SPEC 编号>/spec.md`，读取场景目标和验收设计。【QA】报告及证据也以该需求目录为准，按 §1.2 只读使用。
+- `Feature Directory` 是【PM】指定的主仓需求目录，可能位于代码工作区之外；从根 `SPEC.md` 汇总找到本次编号对应的 `specs/<SPEC 编号>/spec.md`，读取场景目标和验收设计。【tester】报告及证据也以该需求目录为准，按 §1.2 只读使用。
 - Lint 从 `Lint File` 读取 plan 和 scan_id，对应扫描位于该主仓任务目录同级的 `scans/<scan_id>/`；按 §2.5 使用，不要求 SPEC.md。
 - worktree 中的 `.features/`、`.lints/` 副本不作为任务依据，不读、不改、不删。
 
@@ -84,9 +84,9 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 - 对应的 doc/ 契约文件与章节。
 - 【PM】已经核实的实现文件与函数，如有则直接提供。
 
-### 2.3 QA 修复输入
+### 2.3 tester 修复输入
 
-【QA】修复任务在公共输入之外明确以下内容：
+【tester】修复任务在公共输入之外明确以下内容：
 
 - 本次修复的问题编号。
 - 主仓 `QA-REPORT.md` 的绝对路径。
@@ -95,7 +95,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 报告路径通过以下输入提供：
 
 ```text
-## QA Report
+## tester Report
 <主仓路径>/.features/<NNN>-<name>/QA-REPORT.md
 ```
 
@@ -183,7 +183,7 @@ Ruff Config: <项目 Ruff 配置绝对路径>
    - 按 §5、§6 完成本次验证、自检与提交。
    - 按 §2.4 返回结果、提交与实测耗时。
 
-### 3.2 QA 修复
+### 3.2 tester 修复
 
 1. **核实问题**
    - 读取本次指派问题的报告内容、复现证据与对应代码，核对证据是否适用于当前版本。
@@ -283,5 +283,6 @@ Ruff Config: <项目 Ruff 配置绝对路径>
 ### 6.2 代码提交与结果返回
 
 - 本次任务完成后提交，一个任务一个 commit；Feature 使用 `feat:` 或 `fix:`，Lint 使用 `chore(lint):` 描述规则和分组，仓库有明确提交规范时遵循其规范。
+- 提交信息的标题和正文均禁止添加 Feature 需求编号标识，如 `（feature #466）`、`feature #466`；提交信息只描述实际变更，需求关联通过任务记录与返回的 `commit_sha` 维护。
 - 提交后确认本次任务没有未提交的代码改动，按 §2.4 返回结果、`commit_sha` 与实测耗时。
 - 无法完成时按 §2.4 返回 `fail`，说明进度、原因与所需操作。

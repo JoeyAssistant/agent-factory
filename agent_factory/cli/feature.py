@@ -390,9 +390,9 @@ def _load_run_feature(feature_id: int) -> tuple[Path, Feature]:
 @run_group.command("start")
 @click.argument("feature_id", type=int)
 @click.option("--agent", required=True, type=click.Choice(get_args(FeatureSubagent)))
-@click.option("--task", required=True, help="本次任务描述，如首次实现、修复 QA 问题")
+@click.option("--task", required=True, help="本次任务描述，如首次实现、修复 tester 问题")
 @click.option("--qa-mode", type=click.Choice(get_args(QaMode)), default=None,
-              help="正式 QA 验收标记 acceptance")
+              help="正式 tester 验收标记 acceptance")
 def run_start(feature_id: int, agent: str, task: str, qa_mode: str | None = None) -> None:
     """调度前创建记录，自动分配 id 和 UTC 调度时间，输出该记录 JSON。
 
@@ -423,7 +423,7 @@ def run_start(feature_id: int, agent: str, task: str, qa_mode: str | None = None
 @click.option("--duration-s", type=click.IntRange(min=0), default=None,
               help="subagent 返回的实际整数秒耗时；未知时省略，不估算")
 @click.option("--child-runs-file", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-              default=None, help="QA 返回的子任务记录 JSON 列表；由 PM 写入 child_runs")
+              default=None, help="tester 返回的子任务记录 JSON 列表；由 PM 写入 child_runs")
 def run_finish(feature_id: int, run_id: int, result: str,
                duration_s: int | None, child_runs_file: Path | None = None) -> None:
     """按执行编号补全记录，输出该记录 JSON；重复处理同一结果不会重复计数。
@@ -627,7 +627,7 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
         duration = str(run.duration_s) if run.duration_s is not None else "未知"
         mode = ("历史设计评审（已移除）" if run.is_e2e_design_review else
                 "Feature 验收" if run.qa_mode == "acceptance" else
-                "未标记（存量）" if run.agent == "qa" else "N/A")
+                "未标记（存量）" if run.agent in ("tester", "qa") else "N/A")
         lines.append(f"| {run.id} | {run.agent} | {mode} | {task} | {stamp} | {result} | {duration} |")
         by_agent.setdefault(run.agent, []).append(run)
     lines += [
@@ -645,8 +645,8 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
     children = [(run.id, child) for run in feature.subagent_runs for child in run.child_runs]
     if children:
         lines += [
-            "### QA 子任务", "",
-            "| QA RUN | CHILD ID | AGENT | TASK ID | TASK | RESULT | DURATION (s) |",
+            "### tester 子任务", "",
+            "| tester RUN | CHILD ID | AGENT | TASK ID | TASK | RESULT | DURATION (s) |",
             "|---|---|---|---|---|---|---|",
         ]
         child_groups: dict[str, list] = {}
@@ -657,7 +657,7 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
             lines.append(f"| {parent_id} | {child.id} | {child.agent} | {task_id} | {task} | {child.result or '进行中 / 待核实'} | {duration} |")
             child_groups.setdefault(child.agent, []).append(child)
         lines += [
-            "", "### QA 子任务耗时汇总", "",
+            "", "### tester 子任务耗时汇总", "",
             "| AGENT | 调用次数 | 已知耗时次数 | 未知耗时次数 | 累计耗时 (s) | 平均耗时 (s) | fail 次数 |",
             "|---|---|---|---|---|---|---|",
         ]
@@ -667,7 +667,7 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
             average = f"{total / len(known):.1f}" if known else "未知"
             failures = sum(run.result == "fail" for run in runs)
             lines.append(f"| {agent} | {len(runs)} | {len(known)} | {len(runs) - len(known)} | {total} | {average} | {failures} |")
-        lines += ["", "子任务单独统计，不加到父 QA 耗时；父 QA 耗时是本轮实际经过时间。", ""]
+        lines += ["", "子任务单独统计，不加到父 tester 耗时；父 tester 耗时是本轮实际经过时间。", ""]
     return lines
 
 
@@ -726,7 +726,7 @@ ALLOWED_TRANSITIONS = {
     FeatureStatus.DESIGNING: {FeatureStatus.APPROVED, FeatureStatus.CANCELLED},
     FeatureStatus.APPROVED: {FeatureStatus.IMPLEMENTING, FeatureStatus.CANCELLED},
     FeatureStatus.IMPLEMENTING: {FeatureStatus.QA_REVIEWING},
-    FeatureStatus.QA_REVIEWING: {FeatureStatus.DONE, FeatureStatus.IMPLEMENTING},  # QA fail → implementing
+    FeatureStatus.QA_REVIEWING: {FeatureStatus.DONE, FeatureStatus.IMPLEMENTING},  # tester fail → implementing
     FeatureStatus.DONE: set(),
     FeatureStatus.CANCELLED: set(),
 }

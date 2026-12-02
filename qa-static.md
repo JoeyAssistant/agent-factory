@@ -16,10 +16,10 @@ disallowedTools: Agent
 
 ## 2 输入与执行
 
-QA 传入：Workspace 与 Feature Directory 的绝对路径、验收 commit、本轮依据快照目录（包含 `SPEC.md` 汇总与各场景 `spec.md`）、本轮变化、静态检查范围与原因、结果文件与 `qa.md` 检查手册的绝对路径。已有相关验收结果时提供原版本、结果与证据。
+QA 传入：Workspace 与 Feature Directory 的绝对路径、验收 commit、本轮依据快照目录（包含 `SPEC.md` 汇总与各场景 `spec.md`）、本轮变化、静态检查范围与原因、结果文件与 `tester.md` 检查手册的绝对路径。已有相关验收结果时提供原版本、结果与证据。
 
 1. 开始时执行 `date +%s` 并记录返回的 Unix 秒值；核对 `git -C <Workspace> rev-parse HEAD` 与指定 commit 一致，不一致则返回 fail，不检出或改写代码。
-2. 读取本项相关规格、doc/ 与实现，按 QA 提供的 `qa.md` §6.1 的适用契约检查。
+2. 读取本项相关规格、doc/ 与实现，按 QA 提供的 `tester.md` §6.1 的适用契约检查。
 3. 按项目惯例执行本轮适用的 lint、类型检查等静态工具，记录命令、退出码、原始输出和范围；无适用工具时明确说明，仍完成代码与契约检查。
 4. 返回本轮范围内已确认的问题、文件位置与证据，不把代码阅读当作 E2E 通过证据。
 5. 写 QA 指定的分项结果，首次执行默认为 `<Feature Directory>/evidence/round-<N>/static/result.md`，原始输出写同目录；重试使用指定的新目录，保留此前结果。返回前再次核对 HEAD，执行 `date +%s`，以两次实际输出相减得到 `duration_s`，不依赖跨 Bash 调用的 shell 变量。

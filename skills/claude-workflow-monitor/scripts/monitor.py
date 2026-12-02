@@ -61,7 +61,7 @@ class Capture:
         self.state.setdefault('files', {})
         self.state.setdefault('candidates', [])
         self.tracked = [self.feature]
-        self.tracked += [self.project / '.claude/agents' / (role + '.md') for role in ('agent-pm', 'developer', 'qa', 'qa-static')]
+        self.tracked += [self.project / '.claude/agents' / (role + '.md') for role in ('agent-pm', 'developer', 'tester')]
         self.tracked += [p.expanduser().resolve() for p in args.track]
         config = {'project': str(self.project), 'session': str(self.session), 'feature': str(self.feature), 'tracked': [str(p) for p in self.tracked]}
         manifest_path = self.output / 'manifest.json'

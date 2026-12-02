@@ -21,7 +21,7 @@ subagent_runs:
     result: complete
     duration_s: 900
   - id: 2
-    agent: qa
+    agent: tester
     qa_mode: acceptance
     task: 验收全部用例
     dispatched_at: "2026-11-13T06:16:00Z"
@@ -37,7 +37,7 @@ subagent_runs:
         duration_s: 100
   - id: 3
     agent: developer
-    task: 修复 QA 问题
+    task: 修复 tester 问题
     dispatched_at: "2026-11-13T06:24:00Z"
     result: null
     duration_s: null

@@ -28,7 +28,7 @@ def run_feature(tmp_path, monkeypatch):
     return CliRunner(), path, index
 
 
-def start(runner, agent="qa", task="验收全部用例"):
+def start(runner, agent="tester", task="验收全部用例"):
     result = runner.invoke(main, ["feature", "run", "start", "1", "--agent", agent, "--task", task])
     assert result.exit_code == 0, result.output
     return json.loads(result.output)
@@ -91,7 +91,7 @@ def test_duplicate_finish_is_idempotent_and_preserves_known_time(run_feature):
 @pytest.mark.parametrize("result", ["complete", "pass", "fail", "lock_busy", "interrupted"])
 def test_missing_duration_stays_unknown(run_feature, result):
     runner, path, _ = run_feature
-    record = start(runner, agent="developer" if result == "complete" else "qa")
+    record = start(runner, agent="developer" if result == "complete" else "tester")
     response = finish(runner, record["id"], result)
     assert response.exit_code == 0, response.output
     data = load_yaml(path)["subagent_runs"][0]
@@ -151,7 +151,7 @@ def test_invalid_arguments_leave_feature_unchanged(run_feature, args):
 def test_blank_task_leaves_feature_unchanged(run_feature):
     runner, path, _ = run_feature
     saved = path.read_bytes()
-    response = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "qa", "--task", "  "])
+    response = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "tester", "--task", "  "])
     assert response.exit_code == 1
     assert path.read_bytes() == saved
 
@@ -159,7 +159,7 @@ def test_blank_task_leaves_feature_unchanged(run_feature):
 def test_missing_feature_and_run_return_not_found(run_feature):
     runner, path, _ = run_feature
     saved = path.read_bytes()
-    args = ["feature", "run", "start", "999", "--agent", "qa", "--task", "验收"]
+    args = ["feature", "run", "start", "999", "--agent", "tester", "--task", "验收"]
     assert runner.invoke(main, args).exit_code == 2
     assert runner.invoke(main, ["feature", "run", "finish", "999", "1", "--result", "pass"]).exit_code == 2
     assert finish(runner, 1).exit_code == 2
@@ -170,15 +170,15 @@ def test_summary_excludes_unknown_times_and_keeps_retries(run_feature):
     runner, path, _ = run_feature
     first = start(runner, "developer", "首次实现")
     assert finish(runner, first["id"], "complete", 30).exit_code == 0
-    second = start(runner, "developer", "修复 QA 问题")
+    second = start(runner, "developer", "修复 tester 问题")
     assert finish(runner, second["id"], "fail", 0).exit_code == 0
     third = start(runner, "developer", "重试实现")
     assert finish(runner, third["id"], "interrupted").exit_code == 0
-    start(runner, "qa", "验收全部用例")
+    start(runner, "tester", "验收全部用例")
     response = runner.invoke(main, ["feature", "show", "1"])
     assert response.exit_code == 0, response.output
     assert "| developer | 3 | 2 | 1 | 30 | 15.0 | 1 |" in response.output
-    assert "| qa | 1 | 0 | 1 | 0 | 未知 | 0 |" in response.output
+    assert "| tester | 1 | 0 | 1 | 0 | 未知 | 0 |" in response.output
     assert "进行中 / 待核实" in response.output
     assert "累计耗时不等于用户等待时间" in response.output
     response = runner.invoke(main, ["feature", "show", "1", "--format", "json"])
@@ -341,10 +341,10 @@ def test_pass_with_retried_child_has_separate_parent_and_child_statistics(run_fe
     assert reply.exit_code == 0, reply.output
     shown = runner.invoke(main, ["feature", "show", "1"])
     assert shown.exit_code == 0, shown.output
-    assert "| qa | 1 | 1 | 0 | 60 | 60.0 | 0 |" in shown.output
+    assert "| tester | 1 | 1 | 0 | 60 | 60.0 | 0 |" in shown.output
     assert "| qa-static | 4 | 3 | 1 | 42 | 14.0 | 1 |" in shown.output
     assert "首次静态 \\| 检查" in shown.output
-    assert "子任务单独统计，不加到父 QA 耗时" in shown.output
+    assert "子任务单独统计，不加到父 tester 耗时" in shown.output
     shown = runner.invoke(main, ["feature", "show", "1", "--format", "json"])
     assert len(json.loads(shown.output)["subagent_runs"][0]["child_runs"]) == 4
     assert len(load_yaml(path)["subagent_runs"]) == 1
@@ -392,3 +392,40 @@ def test_retired_children_remain_readable_and_idempotent(run_feature):
     assert reply.exit_code == 0, reply.output
     assert path.read_bytes() == before
     assert index.read_bytes() == index_before
+
+
+@pytest.mark.parametrize("result", [None, "pass"])
+def test_legacy_qa_acceptance_record_remains_readable_and_finishable(run_feature, result):
+    runner, path, index = run_feature
+    data = load_yaml(path)
+    data["subagent_runs"] = [{
+        "id": 1, "agent": "qa", "task": "旧版验收", "qa_mode": "acceptance",
+        "dispatched_at": "2026-11-13T06:00:00Z", "result": result,
+        "duration_s": 30 if result else None,
+    }]
+    dump_yaml(path, data)
+    index_before = index.read_bytes()
+    for output_format in ("json", "yaml", "markdown"):
+        shown = runner.invoke(main, ["feature", "show", "1", "--format", output_format])
+        assert shown.exit_code == 0, shown.output
+    reply = finish(runner, 1, "pass", duration=30)
+    assert reply.exit_code == 0, reply.output
+    new = start(runner, task="新版验收")
+    assert new["id"] == 2 and new["agent"] == "tester"
+    saved = load_yaml(path)["subagent_runs"]
+    assert saved[0]["agent"] == "qa" and saved[0]["result"] == "pass"
+    assert index.read_bytes() == index_before
+
+
+def test_new_dispatch_uses_tester_and_rejects_old_qa_name(run_feature):
+    runner, path, _ = run_feature
+    before = path.read_bytes()
+    rejected = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "qa",
+                                    "--task", "旧角色不再调度"])
+    assert rejected.exit_code == 4
+    assert path.read_bytes() == before
+    accepted = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "tester",
+                                    "--qa-mode", "acceptance", "--task", "验收"])
+    assert accepted.exit_code == 0, accepted.output
+    record = json.loads(accepted.output)
+    assert record["agent"] == "tester" and record["qa_mode"] == "acceptance"

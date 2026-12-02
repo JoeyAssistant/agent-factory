@@ -191,7 +191,7 @@ def test_basis_tracks_summary_and_every_detail_but_ignores_results_and_runs(proj
     (round_dir / "evidence" / "response.json").write_text('{}')
     (directory / "evidence" / "round-1").mkdir(parents=True)
     (directory / "evidence" / "round-1" / "SPEC.md").write_text("快照不属于当前设计")
-    data["subagent_runs"] = [{"id": 1, "agent": "qa", "task": "验收",
+    data["subagent_runs"] = [{"id": 1, "agent": "tester", "task": "验收",
                               "dispatched_at": "2026-11-27T06:00:00Z"}]
     dump_yaml(directory / "FEATURE.yaml", data)
     unchanged = runner.invoke(main, command)
@@ -205,7 +205,7 @@ def test_report_rejects_detail_drift_even_when_summary_did_not_change(project):
     (round_dir / "result.md").write_text("# 结果\nPASS\n[验收设计](../spec.md)\n")
     digest = acceptance_basis_digest(data, directory)
     (directory / "QA-REPORT.md").write_text(
-        "# QA报告\n\n## 1 验收结论\n\n"
+        "# tester报告\n\n## 1 验收结论\n\n"
         f"- 规格与验收设计摘要：{digest}\n\n"
         "## 2 场景验收结果\n\n"
         "[SPEC-001结果](specs/SPEC-001/round-1/result.md)\n\n"

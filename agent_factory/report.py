@@ -1,4 +1,4 @@
-"""将 QA Markdown 报告生成可浏览的 HTML；不推断产品是否正确。"""
+"""将 tester Markdown 报告生成可浏览的 HTML；不推断产品是否正确。"""
 from __future__ import annotations
 
 import hashlib
@@ -157,14 +157,14 @@ def render_qa_report(markdown: str, data: dict, directory: Path) -> str:
     # 宽表在自己的容器内滚动，避免整页横向溢出。
     body = body.replace("<table>", '<div class="table-scroll"><table>').replace("</table>", "</table></div>")
     source_digest = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
-    title = html.escape(str(data.get("title") or "QA 验收报告"))
+    title = html.escape(str(data.get("title") or "tester 验收报告"))
     return f'''<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="qa-markdown-sha256" content="{source_digest}">
-<title>{title} · QA 验收报告</title>
+<title>{title} · tester 验收报告</title>
 <style>
 :root {{ color-scheme: light; font-family: system-ui, sans-serif; color: #172238; background: #f4f6fa; }}
 * {{ box-sizing: border-box; }}
@@ -195,7 +195,7 @@ footer {{ max-width: 1120px; margin: 18px auto; padding: 0 20px; color: #5e6d84;
 </style>
 </head>
 <body>
-<header><strong>{title}</strong><small>QA 验收报告</small><nav>{''.join(navigation)}</nav></header>
+<header><strong>{title}</strong><small>tester 验收报告</small><nav>{''.join(navigation)}</nav></header>
 <main>{body}</main>
 <footer>内容源：QA-REPORT.md · 点击截图查看原图 · 功能正确性由报告中的实际执行证据支持</footer>
 </body>

@@ -1,6 +1,6 @@
 # Agent Factory - PM-Driven Agent System
 
-PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue，直接完成需求设计、前端实现与默认 Issue 定位，按需调用 qa-diagnosis 做专项诊断或指定结论复核；developer 负责 backend、业务模块及其他非前端代码，QA 对完整交付做独立验收。生产取证统一由 PM 执行，subagent 使用 PM 提供的本地数据与证据。
+PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue，直接完成需求设计、前端实现与默认 Issue 定位，按需调用 qa-diagnosis 做专项诊断或指定结论复核；developer 负责 backend、业务模块及其他非前端代码，tester 对完整交付做独立验收。生产取证统一由 PM 执行，subagent 使用 PM 提供的本地数据与证据。
 
 ## 架构
 
@@ -9,8 +9,7 @@ PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature �
 ```
 User ←→ PM (agent-pm.md, system prompt)
             ├── developer (subagent, .claude/agents/developer.md)       # 非前端实现与修复
-            ├── qa (subagent, .claude/agents/qa.md)                     # 统筹 feature 验收
-            │   └── qa-static                                        # 与 QA 的 E2E 并行做静态检查
+            ├── tester (subagent, .claude/agents/tester.md)                     # 执行 feature E2E 验收
             ├── qa-diagnosis (subagent, .claude/agents/qa-diagnosis.md)  # 按需专项诊断或复核
             └── poc (subagent, .claude/agents/poc.md)
 ```
@@ -24,7 +23,7 @@ User ←→ PM (agent-pm.md, system prompt)
             ├── Project B (独立 git 仓) ──┤── 共享 subagents
             └── ...                       │
             ├── developer (subagent)     ──┤
-            ├── qa (subagent)               │
+            ├── tester (subagent)               │
             ├── qa-diagnosis (subagent)     │
             └── poc (subagent)              ┘
 ```
@@ -55,10 +54,10 @@ script/init-project.sh <target-project-dir> [--prod <prod-root>] [--base-branch 
 
 ```bash
 mkdir -p <project-root>/.claude/agents
-cp developer.md qa.md qa-static.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
+cp developer.md tester.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
 ```
 
-曾部署 `qa-design-review`、`qa-ut` 或 `qa-e2e` 的项目可检查旧角色文件，按需手工移除。
+角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。历史执行记录仍兼容。曾部署 `qa-static`、`qa-design-review`、`qa-ut` 或 `qa-e2e` 的项目可检查旧角色文件，按需手工移除。
 
 ### 3. 初始化目录结构
 
@@ -82,8 +81,7 @@ cp <agent-factory>/agent-pm.md CLAUDE.md
 # 安装全局 subagents
 mkdir -p .claude/agents
 cp <agent-factory>/developer.md .claude/agents/
-cp <agent-factory>/qa.md .claude/agents/
-cp <agent-factory>/qa-static.md .claude/agents/
+cp <agent-factory>/tester.md .claude/agents/
 cp <agent-factory>/qa-diagnosis.md .claude/agents/
 cp <agent-factory>/poc.md .claude/agents/
 
@@ -114,7 +112,7 @@ subagents 与配置统一放在 `.claude/agents/`（agent-factory 资产落点�
 
 ```bash
 mkdir -p <project>/.claude/agents
-cp developer.md qa.md qa-static.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
+cp developer.md tester.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
 ```
 
 状态目录与（如被跟踪的）`.claude/` 加入本地排除——**不写 .gitignore**（.gitignore 本身进仓，暴露痕迹）：
@@ -169,7 +167,7 @@ pm() {
 
 ### 公共浏览器入口
 
-PM 与当前承担 tester 职责的 QA 优先使用 Playwright CLI，连接已有的有界面 Chrome。固定版本、Node.js 要求与安装命令统一见 [browser-reference.md](browser-reference.md) §0.2；核对实际 `playwright-cli --version`，不要混用旧 alpha 版本。连接已有 Chrome 无需另行下载浏览器。
+PM 与tester 优先使用 Playwright CLI，连接已有的有界面 Chrome。固定版本、Node.js 要求与安装命令统一见 [browser-reference.md](browser-reference.md) §0.2；核对实际 `playwright-cli --version`，不要混用旧 alpha 版本。连接已有 Chrome 无需另行下载浏览器。
 
 ```bash
 playwright-cli --version
@@ -178,13 +176,13 @@ playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
 
 `<CDP_PORT>`、`<profile>` 按公共手册确定。attach 后在同一 CLI 会话核验身份，再创建业务测试页；常规操作用原生命令，多步骤流程与断言用同会话 `run-code`，确有必要才使用独立 SDK / runner。证据及时写到本轮目录，退出时清理本轮页面并 detach。具体规则与示例见公共手册 §0 / §1 / §2。
 
-部署时同步 PM、QA 与公共手册。使用者按 PM §3.3.4.4 / QA §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
+部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.4.4 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
 
 独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
 
-### QA 验收报告
+### tester 验收报告
 
-在主仓执行以下命令；完整验收与报告要求见 `qa.md` §6 / §7：
+在主仓执行以下命令；完整验收与报告要求见 `tester.md` §6 / §7：
 
 ```bash
 # 验收开始时记录场景汇总及各 spec.md 的依据摘要
@@ -193,7 +191,7 @@ agent-factory feature report basis <id>
 agent-factory feature report render <id>
 ```
 
-主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.4 的五章模板同时编写规格与验收设计。QA 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
+主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.4 的五章模板同时编写规格与验收设计。tester 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
 
 ### 交互模式：讨论需求
 
@@ -206,7 +204,7 @@ PM:   [逐场景确认 spec.md 中的规格与验收设计，更新 SPEC.md 汇�
 用户: [review git diff]
 PM:   [调度 developer 完成本需求涉及的非前端任务]
 PM:   [非前端完成后，完成前端与真实接口联动、测试、自检并提交]
-PM:   [全部实现完成且有提交证据后，调度 QA 独立验收]
+PM:   [全部实现完成且有提交证据后，调度 tester 独立验收]
 ```
 
 ### 交互模式：提交 Issue
@@ -254,8 +252,7 @@ project-root/
   .claude/
     agents/
       developer.md
-      qa.md
-      qa-static.md
+      tester.md
       qa-diagnosis.md
       poc.md
   src/
@@ -286,8 +283,7 @@ agent-workspace/
 ├── .claude/
 │   └── agents/
 │       ├── developer.md
-│       ├── qa.md
-│       ├── qa-static.md
+│       ├── tester.md
 │       ├── qa-diagnosis.md
 │       └── poc.md
 ├── .workspace/
@@ -313,11 +309,11 @@ agent-workspace/
 | `design-reference.md` | PM 设计阶段按需参考手册 |
 | `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
-| `qa.md` | 按 case 直接完成 E2E 验收，按需调度静态检查并汇总结果 |
-| `qa-static.md` | 本轮静态检查角色，只向 QA 返回分项结果；E2E 由 QA 直接执行，UT 由 developer 执行 |
+| `tester.md` | 按 case 直接完成 E2E 验收，返回结果与证据 |
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
 | `poc.md` | POC subagent 定义，负责技术可行性分析和验证 |
 | [claude-workflow-monitor](skills/claude-workflow-monitor/SKILL.md) | 在独立会话中观察 PM 与 subagent，分析耗时、返工和工作流改进点 |
+| [workflow-prompt-writing](skills/workflow-prompt-writing/SKILL.md) | 修改工作流提示词前检查规则归属，避免章节混放、重复定义和失效引用 |
 
 ## Schema 模块
 

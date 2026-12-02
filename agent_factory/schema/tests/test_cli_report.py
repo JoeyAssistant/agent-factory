@@ -29,7 +29,7 @@ def setup_report(tmp_path, monkeypatch):
     (evidence / "state.png").write_bytes(b"image-placeholder")
     (evidence / "journey.webm").write_bytes(b"video-placeholder")
     content = (
-        "# QA 格式示例\n\n"
+        "# tester 格式示例\n\n"
         f"## {REPORT_SECTIONS[0]}\n\n- 规格与用例摘要：{acceptance_basis_digest(data, directory)}\n\n"
         f"## {REPORT_SECTIONS[1]}\n\n"
         "| 规格 | 结果 |\n|---|---|\n| SPEC-001 | 未验证 |\n\n"
@@ -63,7 +63,7 @@ def test_basis_and_render_keep_markdown_and_feature_unchanged(tmp_path, monkeypa
 
 def test_spec_drift_rejected_but_run_records_do_not_invalidate_basis(tmp_path, monkeypatch):
     directory, data, _ = setup_report(tmp_path, monkeypatch)
-    data["subagent_runs"] = [{"id": 1, "agent": "qa", "result": "pass"}]
+    data["subagent_runs"] = [{"id": 1, "agent": "tester", "result": "pass"}]
     (directory / "FEATURE.yaml").write_text(yaml.safe_dump(data))
     runner = CliRunner()
     result = runner.invoke(main, ["feature", "report", "render", "1"])
