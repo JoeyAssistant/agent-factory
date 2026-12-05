@@ -607,20 +607,24 @@ def test_feature_list_filter_by_status(tmp_path, monkeypatch):
     assert "001-a\n" not in result.output  # filtered out (full line)
 
 
-def test_feature_transition_draft_to_designing_requires_background(tmp_path, monkeypatch):
+def test_feature_transition_requires_exploring_before_designing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)  # no background → should fail
 
     runner = CliRunner()
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
-    assert result.exit_code == 1  # validation failure (background empty)
+    assert result.exit_code == 3  # draft cannot skip exploring
+    assert "draft → designing" in result.output
+
+    result = runner.invoke(main, ["feature", "transition", "1", "--to", "exploring"])
+    assert result.exit_code == 0, result.output
 
     # Now set background
     runner.invoke(main, ["feature", "set", "1", "background.pain_point", "痛点"])
     runner.invoke(main, ["feature", "set", "1", "background.benefit", "收益"])
     result = runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
     assert result.exit_code == 0, result.output
-    assert "draft → designing" in result.output
+    assert "exploring → designing" in result.output
 
     idx = load_yaml(tmp_path / ".features" / "index.yaml")
     assert idx["features"][0]["status"] == "designing"
@@ -632,6 +636,7 @@ def test_feature_transition_designing_to_approved_requires_spec_and_case(tmp_pat
     _setup_feature_with_background(tmp_path)
     # Transition to designing first
     runner = CliRunner()
+    runner.invoke(main, ["feature", "transition", "1", "--to", "exploring"])
     runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
 
     # Try transition to approved without spec → fail
@@ -658,6 +663,7 @@ def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, mon
     monkeypatch.chdir(tmp_path)
     _setup_feature_with_background(tmp_path)
     runner = CliRunner()
+    runner.invoke(main, ["feature", "transition", "1", "--to", "exploring"])
     runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
 
     spec_file = tmp_path / "m.yaml"
@@ -741,7 +747,7 @@ def _setup_minimal_feature(tmp_path, fid, dir_name, user_input):
 
 
 def _setup_feature_with_background(tmp_path):
-    """Create feature with background filled (ready for designing transition)."""
+    """Create feature with background filled (ready for exploring → designing)."""
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)

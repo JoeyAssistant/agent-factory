@@ -147,3 +147,19 @@ def test_deployment_preserves_project_roles_and_config(tmp_path):
     for role in ("agent-pm", "developer", "tester"):
         assert (agents / f"{role}.md").is_file()
     assert config.read_text() == "base_branch: origin/custom\n"
+
+
+def test_new_deployment_omits_retired_static_and_poc_roles(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    target = tmp_path / "project"
+    target.mkdir()
+    (target / ".git").mkdir()
+    response = subprocess.run(["bash", str(root / "script/init-project.sh"), str(target)],
+                              capture_output=True, text=True)
+    assert response.returncode == 0, response.stdout + response.stderr
+    agents = target / ".claude" / "agents"
+    assert (agents / "tester.md").is_file()
+    assert not (agents / "qa-static.md").exists()
+    assert not (root / "qa-static.md").exists()
+    assert not (agents / "poc.md").exists()
+    assert not (root / "poc.md").exists()

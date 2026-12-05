@@ -13,6 +13,7 @@ from agent_factory.schema.compat import migrate_legacy_desc
 class FeatureStatus(str, Enum):
     """Feature 生命周期状态."""
     DRAFT = "draft"
+    EXPLORING = "exploring"
     DESIGNING = "designing"
     APPROVED = "approved"
     IMPLEMENTING = "implementing"
@@ -84,9 +85,8 @@ class WorktreeInfo(BaseModel):
         description="基线分支（创建时的 --base 值）；历史记录可能缺失")
 
 
-FeatureSubagent = Literal["developer", "tester", "poc"]
+FeatureSubagent = Literal["developer", "tester"]
 SubagentResult = Literal["complete", "pass", "fail", "lock_busy", "interrupted"]
-QaCheckAgent = Literal["qa-static"]
 QaCheckResult = Literal["pass", "fail", "lock_busy", "interrupted"]
 QaMode = Literal["acceptance"]
 
@@ -124,9 +124,9 @@ class TimedRun(BaseModel):
 
 
 class QaCheckRun(TimedRun):
-    """tester 统筹的一次分项检查；重试保留独立记录。"""
+    """已下线验收子任务的历史记录，仅用于兼容读取与补全。"""
     # 下线角色仅兼容已有执行记录；CLI 不接受新增此类子任务。
-    agent: Union[QaCheckAgent, Literal["qa-ut", "qa-e2e"]]
+    agent: Literal["qa-static", "qa-ut", "qa-e2e"]
     task_id: Optional[str] = Field(None, min_length=1,
         description="Agent tool 返回的任务标识；调用未成功时为空")
     result: Optional[QaCheckResult] = None
@@ -140,14 +140,14 @@ class QaCheckRun(TimedRun):
 
 class SubagentRun(TimedRun):
     """一条归属于 feature 的 subagent 调度记录。"""
-    # 下线的设计评审仅保留历史文件读取兼容，不属于新调度的角色或模式。
-    agent: Union[FeatureSubagent, Literal["qa", "qa-design-review"]]
+    # 已下线角色仅保留历史文件读取兼容，不属于新调度的角色或模式。
+    agent: Union[FeatureSubagent, Literal["poc", "qa", "qa-design-review"]]
     qa_mode: Optional[Union[QaMode, Literal["e2e-design-review"]]] = Field(None,
         description="正式 tester 验收标记；兼容已下线设计评审的历史记录")
     basis_digest: Optional[str] = Field(None, pattern=r"^[0-9a-f]{64}$",
         description="已下线设计评审的历史依据摘要，不参与状态流转")
     child_runs: list[QaCheckRun] = Field(default_factory=list,
-        description="tester 分项 subagent 记录；不计入顶层耗时汇总")
+        description="已下线验收子任务的历史记录；不计入顶层耗时汇总")
 
     @property
     def is_e2e_design_review(self) -> bool:

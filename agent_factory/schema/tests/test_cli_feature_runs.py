@@ -208,12 +208,21 @@ def child_file(path, records):
     return target
 
 
+def seed_legacy_children(path, run_id, records):
+    """模拟下线前已持久化的子任务，不通过新调度入口创建。"""
+    data = load_yaml(path)
+    parent = next(run for run in data["subagent_runs"] if run["id"] == run_id)
+    parent["child_runs"] = records
+    dump_yaml(path, data)
+
+
 def test_child_runs_persist_idempotently_without_changing_acceptance_basis(run_feature):
     runner, path, index = run_feature
     index_before = index.read_bytes()
     spec_before = load_yaml(path)["spec"]
     basis_before = acceptance_basis_digest(load_yaml(path))
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run(3), child_run(), child_run(2)])
     source = child_file(path, [child_run(3), child_run(), child_run(2)])
     reply = finish(runner, record["id"], duration=30, child_runs_file=source)
     assert reply.exit_code == 0, reply.output
@@ -259,7 +268,7 @@ def test_malformed_child_json_leaves_parent_unchanged(run_feature):
     assert path.read_bytes() == saved
 
 
-@pytest.mark.parametrize("agent", ["developer", "poc"])
+@pytest.mark.parametrize("agent", ["developer"])
 def test_cli_rejects_children_on_nonqa_parent(run_feature, agent):
     runner, path, _ = run_feature
     record = start(runner, agent)
@@ -273,6 +282,7 @@ def test_cli_rejects_children_on_nonqa_parent(run_feature, agent):
 def test_unknown_child_fields_can_be_filled_and_known_values_cannot_be_cleared(run_feature):
     runner, path, _ = run_feature
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run(task_id=None, result=None, duration_s=None)])
     source = child_file(path, [child_run(task_id=None, result=None, duration_s=None)])
     assert finish(runner, record["id"], "fail", child_runs_file=source).exit_code == 0
     child_file(path, [child_run(duration_s=0)])
@@ -291,6 +301,7 @@ def test_unknown_child_fields_can_be_filled_and_known_values_cannot_be_cleared(r
 def test_same_child_result_can_fill_unknown_duration(run_feature):
     runner, path, _ = run_feature
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run(duration_s=None)])
     source = child_file(path, [child_run(duration_s=None)])
     assert finish(runner, record["id"], child_runs_file=source).exit_code == 0
     child_file(path, [child_run(duration_s=15)])
@@ -307,6 +318,7 @@ def test_same_child_result_can_fill_unknown_duration(run_feature):
 def test_conflicting_child_reply_cannot_overwrite_history(run_feature, updates):
     runner, path, _ = run_feature
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run()])
     source = child_file(path, [child_run()])
     assert finish(runner, record["id"], "fail", child_runs_file=source).exit_code == 0
     saved = path.read_bytes()
@@ -316,27 +328,33 @@ def test_conflicting_child_reply_cannot_overwrite_history(run_feature, updates):
     assert path.read_bytes() == saved
 
 
-def test_omitted_children_and_failed_attempts_are_preserved(run_feature):
+def test_new_child_retry_is_rejected_without_losing_legacy_attempts(run_feature):
     runner, path, _ = run_feature
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run(result="fail"), child_run(2)])
     source = child_file(path, [child_run(result="fail"), child_run(2)])
     assert finish(runner, record["id"], "fail", child_runs_file=source).exit_code == 0
     child_file(path, [child_run(3, "qa-static")])
+    before = path.read_bytes()
     reply = finish(runner, record["id"], "fail", child_runs_file=source)
-    assert reply.exit_code == 0, reply.output
+    assert reply.exit_code == 1, reply.output
+    assert "已下线" in reply.output
+    assert path.read_bytes() == before
     children = load_yaml(path)["subagent_runs"][0]["child_runs"]
-    assert [child["id"] for child in children] == [1, 2, 3]
-    assert [child["result"] for child in children] == ["fail", "pass", "pass"]
+    assert [child["id"] for child in children] == [1, 2]
+    assert [child["result"] for child in children] == ["fail", "pass"]
 
 
 def test_pass_with_retried_child_has_separate_parent_and_child_statistics(run_feature):
     runner, path, _ = run_feature
     record = start(runner)
-    source = child_file(path, [
+    children = [
         child_run(duration_s=10, result="fail", task="首次静态 | 检查"),
         child_run(2, duration_s=None), child_run(3, duration_s=20),
         child_run(4, "qa-static", duration_s=12),
-    ])
+    ]
+    seed_legacy_children(path, record["id"], children)
+    source = child_file(path, children)
     reply = finish(runner, record["id"], duration=60, child_runs_file=source)
     assert reply.exit_code == 0, reply.output
     shown = runner.invoke(main, ["feature", "show", "1"])
@@ -353,6 +371,7 @@ def test_pass_with_retried_child_has_separate_parent_and_child_statistics(run_fe
 def test_lock_busy_preserves_completed_static_check(run_feature):
     runner, path, _ = run_feature
     record = start(runner)
+    seed_legacy_children(path, record["id"], [child_run()])
     source = child_file(path, [child_run()])
     reply = finish(runner, record["id"], "lock_busy", duration=20, child_runs_file=source)
     assert reply.exit_code == 0, reply.output
@@ -361,7 +380,7 @@ def test_lock_busy_preserves_completed_static_check(run_feature):
     assert [child["result"] for child in saved["child_runs"]] == ["pass"]
 
 
-@pytest.mark.parametrize("agent", ["qa-ut", "qa-e2e"])
+@pytest.mark.parametrize("agent", ["qa-static", "qa-ut", "qa-e2e"])
 def test_retired_child_cannot_be_added_to_new_run(run_feature, agent):
     runner, path, index = run_feature
     record = start(runner)
@@ -429,3 +448,34 @@ def test_new_dispatch_uses_tester_and_rejects_old_qa_name(run_feature):
     assert accepted.exit_code == 0, accepted.output
     record = json.loads(accepted.output)
     assert record["agent"] == "tester" and record["qa_mode"] == "acceptance"
+
+
+def test_new_dispatch_rejects_poc(run_feature):
+    runner, _, _ = run_feature
+    rejected = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "poc",
+                                    "--task", "技术可行性验证"])
+    assert rejected.exit_code != 0
+    assert "poc" in rejected.output
+
+
+@pytest.mark.parametrize("parent_agent", ["qa", "tester"])
+@pytest.mark.parametrize("child_agent", ["qa-static", "qa-ut", "qa-e2e"])
+def test_retired_pending_child_can_finish_without_new_dispatch(run_feature, parent_agent, child_agent):
+    runner, path, index = run_feature
+    record = start(runner)
+    data = load_yaml(path)
+    data["subagent_runs"][0]["agent"] = parent_agent
+    dump_yaml(path, data)
+    seed_legacy_children(path, record["id"], [
+        child_run(agent=child_agent, task_id=None, result=None, duration_s=None),
+    ])
+    index_before = index.read_bytes()
+    source = child_file(path, [child_run(agent=child_agent, duration_s=15)])
+    reply = finish(runner, record["id"], "pass", duration=30, child_runs_file=source)
+    assert reply.exit_code == 0, reply.output
+    saved = load_yaml(path)["subagent_runs"][0]
+    assert saved["agent"] == parent_agent
+    assert saved["child_runs"][0]["agent"] == child_agent
+    assert saved["child_runs"][0]["result"] == "pass"
+    assert saved["child_runs"][0]["duration_s"] == 15
+    assert index.read_bytes() == index_before

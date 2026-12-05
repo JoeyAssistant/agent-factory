@@ -199,10 +199,11 @@ def test_feature_parent_out_of_range():
 
 
 def test_feature_status_enum_values():
-    """7 states: draft/designing/approved/implementing/qa-reviewing/done/cancelled."""
+    """8 states: draft/exploring/designing/approved/implementing/qa-reviewing/done/cancelled."""
     from agent_factory.schema.feature import FeatureStatus
-    assert len(FeatureStatus) == 7
+    assert len(FeatureStatus) == 8
     assert FeatureStatus.DRAFT.value == "draft"
+    assert FeatureStatus.EXPLORING.value == "exploring"
     assert FeatureStatus.DESIGNING.value == "designing"
     assert FeatureStatus.APPROVED.value == "approved"
     assert FeatureStatus.IMPLEMENTING.value == "implementing"
@@ -294,6 +295,13 @@ def test_children_only_allowed_for_qa(agent):
     data = dict(_valid_subagent_run(), agent=agent)
     with pytest.raises(ValidationError):
         SubagentRun(**data, child_runs=[_valid_qa_child()])
+
+
+def test_historical_poc_run_remains_readable_but_is_not_dispatchable():
+    from agent_factory.schema.feature import FeatureSubagent
+    historical = SubagentRun(**{**_valid_subagent_run(), "agent": "poc", "result": "complete"})
+    assert historical.agent == "poc"
+    assert "poc" not in FeatureSubagent.__args__
 
 
 @pytest.mark.parametrize("second", [

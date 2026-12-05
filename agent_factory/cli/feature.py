@@ -21,7 +21,7 @@ from agent_factory.cli.report import report_group
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import (
-    FeatureStatus, FeatureSubagent, ModuleSpec, QaCheckAgent, QaCheckRun, QaMode, SpecFunction, SubagentResult,
+    FeatureStatus, FeatureSubagent, ModuleSpec, QaCheckRun, QaMode, SpecFunction, SubagentResult,
     acceptance_design_issues, e2e_design_issues,
 )
 
@@ -423,7 +423,7 @@ def run_start(feature_id: int, agent: str, task: str, qa_mode: str | None = None
 @click.option("--duration-s", type=click.IntRange(min=0), default=None,
               help="subagent 返回的实际整数秒耗时；未知时省略，不估算")
 @click.option("--child-runs-file", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-              default=None, help="tester 返回的子任务记录 JSON 列表；由 PM 写入 child_runs")
+              default=None, help="兼容补全已有验收子任务记录的 JSON 列表；不接受新增子任务")
 def run_finish(feature_id: int, run_id: int, result: str,
                duration_s: int | None, child_runs_file: Path | None = None) -> None:
     """按执行编号补全记录，输出该记录 JSON；重复处理同一结果不会重复计数。
@@ -467,7 +467,7 @@ def run_finish(feature_id: int, run_id: int, result: str,
         for child in children:
             new = child.model_dump(mode="json")
             old = by_id.get(child.id)
-            if old is None and child.agent not in get_args(QaCheckAgent):
+            if old is None:
                 click.echo(format_error("ValidationError",
                     f"子任务角色 {child.agent} 已下线，不能新增执行记录", str(child_runs_file)), err=True)
                 sys.exit(1)
@@ -722,7 +722,8 @@ def list_features(status: str | None, priority: str | None, fmt: str) -> None:
 
 # State machine: allowed transitions
 ALLOWED_TRANSITIONS = {
-    FeatureStatus.DRAFT: {FeatureStatus.DESIGNING, FeatureStatus.CANCELLED},
+    FeatureStatus.DRAFT: {FeatureStatus.EXPLORING, FeatureStatus.CANCELLED},
+    FeatureStatus.EXPLORING: {FeatureStatus.DESIGNING, FeatureStatus.CANCELLED},
     FeatureStatus.DESIGNING: {FeatureStatus.APPROVED, FeatureStatus.CANCELLED},
     FeatureStatus.APPROVED: {FeatureStatus.IMPLEMENTING, FeatureStatus.CANCELLED},
     FeatureStatus.IMPLEMENTING: {FeatureStatus.QA_REVIEWING},
@@ -736,7 +737,7 @@ def _validate_transition_requirements(current: FeatureStatus, target: FeatureSta
                                       feature: Feature, directory: Path) -> list[str]:
     """Return list of missing requirements for transition (empty = OK)."""
     issues = []
-    if current == FeatureStatus.DRAFT and target == FeatureStatus.DESIGNING:
+    if current == FeatureStatus.EXPLORING and target == FeatureStatus.DESIGNING:
         bg = feature.background
         if not bg or not (bg.pain_point or "").strip():
             issues.append("background.pain_point is empty")
@@ -765,7 +766,7 @@ def transition(feature_id: int, target: str) -> None:
     """Transition feature status (with cross-field validation).
 
     Cross-field checks:
-    - draft → designing: background.pain_point + benefit must be non-empty
+    - exploring → designing: background.pain_point + benefit must be non-empty
     - designing → approved: 检查 SPEC.md 汇总表及 specs/<编号>/spec.md 五章结构；历史格式保持兼容
     - approved → implementing: no extra check
     """

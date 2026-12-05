@@ -8,7 +8,7 @@ background:
   pain_point: "<当前问题、使用场景与影响>"
   benefit: "<完成后用户获得的能力或减少的成本>"
 
-# SPEC.md 只列场景汇总；各场景规格与验收设计写入 specs/<SPEC 编号>/spec.md，模板见 PM §3.3.4.3。
+# SPEC.md 只列场景汇总；各场景规格与验收设计写入 specs/<SPEC 编号>/spec.md，模板见 PM §3.3.5.3。
 
 deploy:
   - "<需要执行的部署操作及完成判据；无需部署时使用空列表>"
@@ -27,14 +27,7 @@ subagent_runs:
     dispatched_at: "2026-11-13T06:16:00Z"
     result: fail
     duration_s: 420
-    child_runs:
-      - id: 1
-        agent: qa-static
-        task: 设计契约与静态检查
-        dispatched_at: "2026-11-13T06:17:00Z"
-        task_id: example-static-task
-        result: pass
-        duration_s: 100
+    child_runs: []
   - id: 3
     agent: developer
     task: 修复 tester 问题

@@ -1,6 +1,6 @@
 # Agent Factory - PM-Driven Agent System
 
-PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue，直接完成需求设计、前端实现与默认 Issue 定位，按需调用 qa-diagnosis 做专项诊断或指定结论复核；developer 负责 backend、业务模块及其他非前端代码，tester 对完整交付做独立验收。生产取证统一由 PM 执行，subagent 使用 PM 提供的本地数据与证据。
+PM 驱动的 AI Agent 开发体系。PM 作为用户主入口，管理 feature 和 issue；Feature 进入规格设计前，由 PM 与用户在 `exploring` 阶段使用实际业务案例完成需求探索与端到端验证。PM 负责前端实现与默认 Issue 定位，按需调用 qa-diagnosis 做专项诊断或指定结论复核；developer 负责正式实现阶段的 backend、业务模块及其他非前端代码，tester 对完整交付做独立验收。生产取证统一由 PM 执行，subagent 使用 PM 提供的本地数据与证据。
 
 ## 架构
 
@@ -11,7 +11,7 @@ User ←→ PM (agent-pm.md, system prompt)
             ├── developer (subagent, .claude/agents/developer.md)       # 非前端实现与修复
             ├── tester (subagent, .claude/agents/tester.md)                     # 执行 feature E2E 验收
             ├── qa-diagnosis (subagent, .claude/agents/qa-diagnosis.md)  # 按需专项诊断或复核
-            └── poc (subagent, .claude/agents/poc.md)
+            └── patrol-comments (subagent)                            # 代码注释巡检
 ```
 
 ### 多项目模式
@@ -25,7 +25,7 @@ User ←→ PM (agent-pm.md, system prompt)
             ├── developer (subagent)     ──┤
             ├── tester (subagent)               │
             ├── qa-diagnosis (subagent)     │
-            └── poc (subagent)              ┘
+            └── patrol-comments (subagent) │
 ```
 
 ## 安装
@@ -54,10 +54,10 @@ script/init-project.sh <target-project-dir> [--prod <prod-root>] [--base-branch 
 
 ```bash
 mkdir -p <project-root>/.claude/agents
-cp developer.md tester.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
+cp developer.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
 ```
 
-角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。历史执行记录仍兼容。曾部署 `qa-static`、`qa-design-review`、`qa-ut` 或 `qa-e2e` 的项目可检查旧角色文件，按需手工移除。
+角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。历史执行记录仍兼容。`qa-static`、`qa-design-review`、`qa-ut` 和 `qa-e2e` 均已下线；已有项目更新部署时检查并移除对应旧角色文件，初始化脚本不自动删除项目自有文件。历史执行记录继续可读，但不能新增已下线角色的调度记录。Feature 流程已移除 POC；更新已有项目时手工删除 `.claude/agents/poc.md`，初始化脚本不自动删除项目文件。历史 POC 执行记录仍可读取，不能新增 POC 调度。
 
 ### 3. 初始化目录结构
 
@@ -83,7 +83,7 @@ mkdir -p .claude/agents
 cp <agent-factory>/developer.md .claude/agents/
 cp <agent-factory>/tester.md .claude/agents/
 cp <agent-factory>/qa-diagnosis.md .claude/agents/
-cp <agent-factory>/poc.md .claude/agents/
+cp <agent-factory>/patrol-comments.md .claude/agents/
 
 # 初始化 workspace
 mkdir -p .workspace
@@ -112,7 +112,7 @@ subagents 与配置统一放在 `.claude/agents/`（agent-factory 资产落点�
 
 ```bash
 mkdir -p <project>/.claude/agents
-cp developer.md tester.md qa-diagnosis.md poc.md patrol.md patrol-py-lint.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
+cp developer.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
 ```
 
 状态目录与（如被跟踪的）`.claude/` 加入本地排除——**不写 .gitignore**（.gitignore 本身进仓，暴露痕迹）：
@@ -176,7 +176,7 @@ playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
 
 `<CDP_PORT>`、`<profile>` 按公共手册确定。attach 后在同一 CLI 会话核验身份，再创建业务测试页；常规操作用原生命令，多步骤流程与断言用同会话 `run-code`，确有必要才使用独立 SDK / runner。证据及时写到本轮目录，退出时清理本轮页面并 detach。具体规则与示例见公共手册 §0 / §1 / §2。
 
-部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.4.4 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
+部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.5.4 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
 
 独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
 
@@ -191,7 +191,7 @@ agent-factory feature report basis <id>
 agent-factory feature report render <id>
 ```
 
-主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.4 的五章模板同时编写规格与验收设计。tester 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
+主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.5 的五章模板同时编写规格与验收设计。tester 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
 
 ### 交互模式：讨论需求
 
@@ -240,9 +240,7 @@ project-root/
           round-<N>/
             result.md
             evidence/
-      POC-REPORT.md
       QA-REPORT.md
-      poc/
       workflow-issues/        ← 工作流优化项，一项一文件（字段复用 ISSUE.yaml）
         <NNN>-<slug>.yaml
   .issues/
@@ -254,7 +252,7 @@ project-root/
       developer.md
       tester.md
       qa-diagnosis.md
-      poc.md
+      patrol-comments.md
   src/
     modules/
       <module_name>/
@@ -285,7 +283,7 @@ agent-workspace/
 │       ├── developer.md
 │       ├── tester.md
 │       ├── qa-diagnosis.md
-│       └── poc.md
+│       └── patrol-comments.md
 ├── .workspace/
 │   └── projects.md
 ├── football-agent/         ← 独立 git 仓
@@ -311,7 +309,7 @@ agent-workspace/
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
 | `tester.md` | 按 case 直接完成 E2E 验收，返回结果与证据 |
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
-| `poc.md` | POC subagent 定义，负责技术可行性分析和验证 |
+| `patrol-comments.md` | 检视代码注释，输出优化建议报告 |
 | [claude-workflow-monitor](skills/claude-workflow-monitor/SKILL.md) | 在独立会话中观察 PM 与 subagent，分析耗时、返工和工作流改进点 |
 | [workflow-prompt-writing](skills/workflow-prompt-writing/SKILL.md) | 修改工作流提示词前检查规则归属，避免章节混放、重复定义和失效引用 |
 
@@ -344,7 +342,7 @@ python3 -m agent_factory.schema.validate .
 
 ### Feature
 
-`draft` → `designing` → `approved` → `implementing` → `qa-reviewing` → `done`
+`draft` → `exploring` → `designing` → `approved` → `implementing` → `qa-reviewing` → `done`
 
 `cancelled` 可从任何状态直接流转。
 
