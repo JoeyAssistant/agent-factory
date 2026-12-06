@@ -10,7 +10,7 @@
 graph TD
     User("👤 User")
     UI["UI Layer"]
-    AgentCLI["claude code/codex/opencode CLI"]
+    AgentCLI["claude code/codex/opencode/pi CLI"]
     Backend["Backend<br/>(HTTP)"]
     CLI["CLI"]
     SrcModules["src/modules/&lt;module_name&gt;/<br/>(业务逻辑 + schema.py) × N"]

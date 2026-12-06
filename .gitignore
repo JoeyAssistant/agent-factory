@@ -3,6 +3,7 @@
 __pycache__/
 *.pyc
 *.pyo
+.venv/
 
 # Test caches
 .pytest_cache/

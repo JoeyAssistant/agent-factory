@@ -5,6 +5,9 @@ model: sonnet
 tools: Bash, Read, Write, Edit, Glob, Grep, Skill
 ---
 
+> 路径约定：`agent 资产目录` = Claude `.claude/agents/`；Pi `.pi/agents/`。
+> `项目 Skill 目录` = Claude `.claude/skills/`；Pi `.pi/skills/`。
+
 ## 1 职责与目标
 
 ### 定位
@@ -80,7 +83,7 @@ Workspace: <worktree 绝对路径>
 
 ```
 ## Browser
-浏览器通道手册：<主仓路径>/.claude/agents/browser-reference.md
+浏览器通道手册：<主仓路径>/<agent 资产目录>/browser-reference.md
 按手册使用固定版本 Playwright CLI，在同一命名会话中核验身份、操作、断言和取证；按 tester.md §4 维护并复用上述项目验证方法。
 ```
 
@@ -138,7 +141,7 @@ Workspace: <worktree 绝对路径>
 
 ## 4 project-verification 的使用与维护
 
-`/project-verification` 为可选项目 Skill，用于积累和复用经过实际验证的项目验证方法。使用 PM 指定的绝对路径，默认主仓 `.claude/skills/project-verification/`；本轮只维护这一份方法。项目未提供时按公共浏览器手册和已有项目入口执行。
+`/project-verification` 为可选项目 Skill，用于积累和复用经过实际验证的项目验证方法。使用 PM 指定的绝对路径，默认主仓**项目 Skill 目录**下 `project-verification/`；本轮只维护这一份方法。项目未提供时按公共浏览器手册和已有项目入口执行。
 
 ### 4.1 使用
 
@@ -199,7 +202,7 @@ Workspace: <worktree 绝对路径>
 
 按 `specs/<SPEC 编号>/spec.md` 的页面入口、操作步骤、判定条件与设计截图，验证实际页面和用户交互。
 
-1. 按 `.claude/agents/browser-reference.md` §0 准备 Playwright CLI，attach 到指定 CDP，在同一命名会话中完成身份核验后创建测试页；复用或按 §4 改造项目方法。通道不可用时按手册处理，启动本次验收工作区的前后端服务，核对目标页面与其调用的 backend 均来自该工作区
+1. 按 **agent 资产目录**下 `browser-reference.md` §0 准备 Playwright CLI，attach 到指定 CDP，在同一命名会话中完成身份核验后创建测试页；复用或按 §4 改造项目方法。通道不可用时按手册处理，启动本次验收工作区的前后端服务，核对目标页面与其调用的 backend 均来自该工作区
 2. 从页面入口执行场景操作，通过工作区的真实 backend 验证页面反馈、业务结果及涉及的持久化结果
 3. 对照 `specs/<SPEC 编号>/spec.md` 的预期效果，核对布局、控件、操作流程与状态反馈，验证所见即所得；按章节验证其中规定的异常与恢复行为
 4. 以实际渲染和交互判定结果，DOM 属性辅助定位；按章节取证要求保存本轮截图或录屏，按操作顺序展示关键状态，时序行为用录屏补充。证据写入 `specs/<SPEC 编号>/round-<N>/evidence/`，不以设计截图替代实际执行证据

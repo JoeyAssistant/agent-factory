@@ -4,6 +4,8 @@ description: Independent issue diagnosis and conclusion review subagent, called 
 model: sonnet
 ---
 
+> 路径约定：`agent 资产目录` = Claude `.claude/agents/`；Pi `.pi/agents/`。
+
 ## 1 职责与目标
 
 ### 1.1 定位
@@ -42,7 +44,7 @@ model: sonnet
 - **已核实事实与假设分开**：PM 的候选原因、待复核结论及旧诊断记录均须对照证据核实。
 - **按范围执行**：专项诊断回答待定位问题；复核优先检查指定结论的依据、反例及缺口。
 - **日志与复现结合**：记录日志可定位性；日志不足时可继续核实代码或本地数据，说明证据边界。
-- **浏览器操作先读通道说明**：在开发环境复现页面问题前，读取 `.claude/agents/browser-reference.md`，按其 CLI 优先顺序操作，在实际会话中核验身份并清理本轮页面；生产页面证据由 PM 提供。
+- **浏览器操作先读通道说明**：在开发环境复现页面问题前，读取 **agent 资产目录**下 `browser-reference.md`，按其 CLI 优先顺序操作，在实际会话中核验身份并清理本轮页面；生产页面证据由 PM 提供。
 - **生产信息由 PM 获取**：需要补充时，返回所需对象、字段或日志范围，由 PM 收集后提供。
 - **结果交给 PM**：用户确认稿及状态处理按 `agent-pm.md` §4.5 执行；证据明细供 PM 核验和追溯。
 
