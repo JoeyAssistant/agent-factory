@@ -191,7 +191,7 @@ agent-factory feature report basis <id>
 agent-factory feature report render <id>
 ```
 
-主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/<SPEC 编号>/spec.md`；每个场景文件按 PM §3.3.5 的五章模板同时编写规格与验收设计。tester 在 `specs/<SPEC 编号>/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
+主仓 `.features/<需求目录>/SPEC.md` 只列场景汇总，详情链接到 `specs/spec-00N/spec.md`；每个场景文件按 PM §3.3.5 的五章模板同时编写规格与验收设计。tester 在 `specs/spec-00N/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
 
 ### 交互模式：讨论需求
 

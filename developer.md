@@ -71,7 +71,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 路径约定：
 
 - `Workspace` 是本次任务的代码工作区；Feature 和 Lint 均使用 PM 指定的 worktree。代码与设计文档使用该工作区中的文件，读写路径使用绝对路径，Git 命令使用 `git -C <Workspace>` 或先切换到该工作区。
-- `Feature Directory` 是【PM】指定的主仓需求目录，可能位于代码工作区之外；从根 `SPEC.md` 汇总找到本次编号对应的 `specs/<SPEC 编号>/spec.md`，读取场景目标和验收设计。【tester】报告及证据也以该需求目录为准，按 §1.2 只读使用。
+- `Feature Directory` 是【PM】指定的主仓需求目录，可能位于代码工作区之外；从根 `SPEC.md` 汇总找到本次编号对应的 `specs/spec-00N/spec.md`，读取场景目标和验收设计。【tester】报告及证据也以该需求目录为准，按 §1.2 只读使用。
 - Lint 从 `Lint File` 读取 plan 和 scan_id，对应扫描位于该主仓任务目录同级的 `scans/<scan_id>/`；按 §2.5 使用，不要求 SPEC.md。
 - worktree 中的 `.features/`、`.lints/` 副本不作为任务依据，不读、不改、不删。
 

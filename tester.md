@@ -59,9 +59,9 @@ PM 每轮使用以下输入，已有材料直接引用原路径：
 验收轮次：<N，本 feature 的第几次正式 tester 调用>
 按最新 SPEC 独立验收 feature #<NNN>: <title> 中指定的执行场景。
 执行场景：<本次需要验收的 SPEC 编号>
-读取 Feature Directory 的 SPEC.md 汇总表，按链接找到指定执行场景的 specs/<SPEC 编号>/spec.md，按其中的前置条件、操作和判定独立执行。
+读取 Feature Directory 的 SPEC.md 汇总表，按链接找到指定执行场景的 specs/spec-00N/spec.md，按其中的前置条件、操作和判定独立执行。
 场景章节缺失、操作或判定条件不明确时，交 PM 完善；tester 不自行猜测或修改预期。
-将各用例结果写入 Feature Directory 下 specs/<SPEC 编号>/round-<N>/result.md，
+将各用例结果写入 Feature Directory 下 specs/spec-00N/round-<N>/result.md，
 实际证据保存到该轮目录的 evidence/。
 
 ## Project
@@ -78,7 +78,7 @@ Workspace: <worktree 绝对路径>
 待改造或 SDK 保留原因：<具体方法与能力缺口；无则写无>
 ```
 
-涉及前端时，只追加以下内容；页面入口、已确认效果和设计截图由 `specs/<SPEC 编号>/spec.md` 提供：
+涉及前端时，只追加以下内容；页面入口、已确认效果和设计截图由 `specs/spec-00N/spec.md` 提供：
 
 ```
 ## Browser
@@ -125,7 +125,7 @@ Workspace: <worktree 绝对路径>
     {
       "id": "QA-001",
       "category": "implementation | acceptance-basis | environment",
-      "case": "<SPEC 编号>",
+      "case": "spec-00N",
       "expected": "<case 判定条件>",
       "symptom": "<现象>",
       "steps": ["<已执行的复现步骤>"],
@@ -157,7 +157,7 @@ Workspace: <worktree 绝对路径>
 ## 5 worktree 与 E2E 锁
 
 - **验收任务**：Workspace 是 PM 与 developer 本次实现使用的同一个 feature worktree，代码运行、服务启动、测试执行全部在工作区内；`git` 命令用 `git -C <Workspace>`
-- **环境隔离**：验证只在 dev / worktree 环境执行，tester 不直接访问项目 prod。所需生产数据与证据由 PM 收集并提供，tester 按 `specs/<SPEC 编号>/spec.md` 使用本地数据；数据缺失或前置条件不满足时，记录为 `environment` 并返回 PM 处理，不自行从 prod 获取。
+- **环境隔离**：验证只在 dev / worktree 环境执行，tester 不直接访问项目 prod。所需生产数据与证据由 PM 收集并提供，tester 按 `specs/spec-00N/spec.md` 使用本地数据；数据缺失或前置条件不满足时，记录为 `environment` 并返回 PM 处理，不自行从 prod 获取。
 - **状态文件与报告**：按 PM 指定的主仓 Feature Directory 只读 FEATURE.yaml，禁止修改状态文件；报告与证据按 §7 的路径写入该目录。worktree 内若存在 `.features/` 副本，无视
 - **E2E 互斥锁**：多实例可能并行验收，E2E（起服务/跑场景）前必须持锁：
   - 获取：`agent-factory lock acquire e2e --holder "feature/<NNN>-<slug>" --pid $PPID`（`--pid` 必填——你的进程退出后 stale 检测才能自动清锁）
@@ -187,31 +187,31 @@ Workspace: <worktree 绝对路径>
 
 1. 准备测试输入（JSON / 参数）
 2. 在验收工作区按场景文件执行项目实际 CLI 命令
-3. 按 `specs/<SPEC 编号>/spec.md` 的判定条件验证退出码、输出与业务结果
+3. 按 `specs/spec-00N/spec.md` 的判定条件验证退出码、输出与业务结果
 4. 检查实际业务结果及场景涉及的持久化结果
 
 #### 6.2.2 Backend HTTP 场景验收
 
 1. 启动本次验收工作区的 backend 服务
-2. 按 `specs/<SPEC 编号>/spec.md` 通过 HTTP API 发起请求
+2. 按 `specs/spec-00N/spec.md` 通过 HTTP API 发起请求
 3. 按项目 HTTP 契约验证状态码与响应结构
 4. 按场景判据核实业务结果及涉及的持久化结果
 
 #### 6.2.3 Frontend 浏览器场景验收
 
-按 `specs/<SPEC 编号>/spec.md` 的页面入口、操作步骤、判定条件与设计截图，验证实际页面和用户交互。
+按 `specs/spec-00N/spec.md` 的页面入口、操作步骤、判定条件与设计截图，验证实际页面和用户交互。
 
 1. 按 **agent 资产目录**下 `browser-reference.md` §0 准备 Playwright CLI，attach 到指定 CDP，在同一命名会话中完成身份核验后创建测试页；复用或按 §4 改造项目方法。通道不可用时按手册处理，启动本次验收工作区的前后端服务，核对目标页面与其调用的 backend 均来自该工作区
 2. 从页面入口执行场景操作，通过工作区的真实 backend 验证页面反馈、业务结果及涉及的持久化结果
-3. 对照 `specs/<SPEC 编号>/spec.md` 的预期效果，核对布局、控件、操作流程与状态反馈，验证所见即所得；按章节验证其中规定的异常与恢复行为
-4. 以实际渲染和交互判定结果，DOM 属性辅助定位；按章节取证要求保存本轮截图或录屏，按操作顺序展示关键状态，时序行为用录屏补充。证据写入 `specs/<SPEC 编号>/round-<N>/evidence/`，不以设计截图替代实际执行证据
+3. 对照 `specs/spec-00N/spec.md` 的预期效果，核对布局、控件、操作流程与状态反馈，验证所见即所得；按章节验证其中规定的异常与恢复行为
+4. 以实际渲染和交互判定结果，DOM 属性辅助定位；按章节取证要求保存本轮截图或录屏，按操作顺序展示关键状态，时序行为用录屏补充。证据写入 `specs/spec-00N/round-<N>/evidence/`，不以设计截图替代实际执行证据
 5. 发现差异时，记录预期、实际结果、依据与证据；预期缺失或含糊时，按 `fail` 返回 PM 处理。按公共手册核实断言结果及远程上传下载的实际内容；结束时关闭本轮测试页和归属明确的弹页，再 detach，不能只断开连接留下页面
 
 #### 6.2.4 清理测试产物（强制）
 
 E2E 验收必须在**释放 E2E 锁之前**清理本次运行产生的服务、测试数据与临时文件；pass / fail / 异常中断任何路径都要执行，不得跳过。QA-REPORT.md 及其引用的验收证据保留在主仓 Feature Directory：
 
-1. **逐场景清理**：执行本轮实际运行的 `specs/<SPEC 编号>/spec.md`「5 清理」中的步骤（删除临时输入/输出、停止该场景启动的进程、恢复被改动的测试数据）；声明「无需清理」时跳过场景级清理，兜底清理仍然执行。
+1. **逐场景清理**：执行本轮实际运行的 `specs/spec-00N/spec.md`「5 清理」中的步骤（删除临时输入/输出、停止该场景启动的进程、恢复被改动的测试数据）；声明「无需清理」时跳过场景级清理，兜底清理仍然执行。
 2. **兜底清理**（场景声明「无需清理」或执行失败时也必须做）：
    - 停止本节点启动的服务（优先用部署脚本 `script/stop.sh`；手工启动的按记录的 PID 终止，无记录时按端口反查 PID 并确认归属本次验收后再终止，禁止按进程名或命令行宽匹配），确认端口已释放
    - 删除测试产生的临时文件/目录——特别检查 `/tmp` 下由本次验收创建的输入、输出、日志；递归删除前先确认目标内无挂载点，有则先卸载再删
@@ -219,7 +219,7 @@ E2E 验收必须在**释放 E2E 锁之前**清理本次运行产生的服务、�
    - `git -C <Workspace> status --porcelain` 检查无未跟踪的测试残留（依赖目录除外）
 3. **清理结果记录**：各场景的清理结果写入对应 `result.md`，记录完成 / 未完成 / 不适用及残留对象；兜底清理的结果与证据链接列入总报告「其他检查」。无法清理的残留写入总报告，并说明对结果和后续验收的影响。
 
-> 清理方法由 PM 在 `specs/<SPEC 编号>/spec.md` 中写明。缺失或无法执行时返回 PM，仍执行本轮产物的兜底清理，并在 `result.md` 中列出残留对象。
+> 清理方法由 PM 在 `specs/spec-00N/spec.md` 中写明。缺失或无法执行时返回 PM，仍执行本轮产物的兜底清理，并在 `result.md` 中列出残留对象。
 
 ### 6.3 返回前自检
 

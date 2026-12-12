@@ -11,7 +11,7 @@
 #   2. 创建 .features/ .issues/ .lints/ .pi/agents/
 #   3. 部署 7 个角色文件到 .pi/agents/，写入时 tools 行（如有）替换为 Pi 工具集
 #   4. .pi/APPEND_SYSTEM.md 软链到本仓 agent-pm.md（单一真源，跟随主仓更新）
-#   5. 复制 design-reference.md + agent-architecture.drawio + browser-reference.md 到 .pi/agents/
+#   5. 复制 design-reference.md + agent-architecture.drawio + browser-reference.md + spec-template.md + e2e-template.md + test-writer-io.md 到 .pi/agents/
 #   6. agent-factory.yaml 仅在缺失时生成；已存在则不覆盖
 #   7. 检查 agent-factory CLI 可用性
 #
@@ -70,7 +70,7 @@ ln -sfn "$SCRIPT_DIR/agent-pm.md" .pi/APPEND_SYSTEM.md
 echo "==> .pi/APPEND_SYSTEM.md -> $(readlink .pi/APPEND_SYSTEM.md)"
 
 # 5. 设计参考资产
-cp "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" .pi/agents/
+cp "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" "$SCRIPT_DIR/spec-template.md" "$SCRIPT_DIR/e2e-template.md" "$SCRIPT_DIR/test-writer-io.md" .pi/agents/
 
 # 6. 拓扑配置（仅在缺失时生成；已有配置归用户所有，不覆盖）
 YAML_FILE=.pi/agents/agent-factory.yaml
@@ -107,7 +107,7 @@ echo ""
 echo "部署完成："
 echo "  .pi/agents/{developer,test-writer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents"
 echo "  .pi/APPEND_SYSTEM.md -> agent-pm.md   PM system prompt（软链单一真源）"
-echo "  .pi/agents/{design-reference.md,agent-architecture.drawio,browser-reference.md}   PM 设计参考与浏览器手册"
+echo "  .pi/agents/{design-reference.md,agent-architecture.drawio,browser-reference.md,spec-template.md,e2e-template.md,test-writer-io.md}   PM 设计参考与浏览器手册、场景规格与 E2E 执行说明模板、test-writer 输入输出"
 echo "  .features/ .issues/ .lints/   状态目录"
 echo "  .worktrees/   feature worktree 落点（已入 .gitignore）"
 echo ""
