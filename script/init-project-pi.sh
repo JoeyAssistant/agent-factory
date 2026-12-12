@@ -9,8 +9,7 @@
 # 做的事:
 #   1. git init（如目标还不是 git 仓）
 #   2. 创建 .features/ .issues/ .lints/ .pi/agents/
-#   3. 部署 6 个角色文件到 .pi/agents/，写入时按 script/agent-models.pi.env 替换 model 行，
-#      tools 行（如有）替换为 Pi 工具集
+#   3. 部署 7 个角色文件到 .pi/agents/，写入时 tools 行（如有）替换为 Pi 工具集
 #   4. .pi/APPEND_SYSTEM.md 软链到本仓 agent-pm.md（单一真源，跟随主仓更新）
 #   5. 复制 design-reference.md + agent-architecture.drawio + browser-reference.md 到 .pi/agents/
 #   6. agent-factory.yaml 仅在缺失时生成；已存在则不覆盖
@@ -21,9 +20,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="$SCRIPT_DIR/script/agent-models.pi.env"
 PI_TOOLS="read, grep, find, ls, bash, edit, write"
-ROLES="developer tester qa-diagnosis patrol patrol-py-lint patrol-comments"
+ROLES="developer test-writer tester qa-diagnosis patrol patrol-py-lint patrol-comments"
 
 TARGET=""
 PROD_ROOT=""
@@ -39,7 +37,6 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$TARGET" ]] || { echo "用法: $0 <target-project-dir> [--prod <prod-root>] [--base-branch <ref>]" >&2; exit 1; }
-[[ -f "$ENV_FILE" ]] || { echo "缺少 $ENV_FILE" >&2; exit 1; }
 
 TARGET="$(cd "$(dirname "$TARGET")" && pwd)/$(basename "$TARGET")"
 mkdir -p "$TARGET"
@@ -60,14 +57,12 @@ for entry in .worktrees/ .patrol/; do
   grep -qx "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; echo "==> .gitignore 已追加 $entry"; }
 done
 
-# 3. 角色文件（model 按 env 替换；tools 行如有则替换为 Pi 工具集）
+# 3. 角色文件（tools 行如有则替换为 Pi 工具集；model 由宿主决定）
 for role in $ROLES; do
   src="$SCRIPT_DIR/$role.md"
   [[ -f "$src" ]] || { echo "!! 缺少角色文件 $role.md，跳过"; continue; }
-  model=$(grep -E "^${role}=" "$ENV_FILE" | head -1 | cut -d= -f2-)
-  [[ -n "$model" ]] || { echo "!! $role 在 agent-models.pi.env 无条目，跳过"; continue; }
-  sed -e "s/^model: .*/model: $model/" -e "s/^tools: .*/tools: $PI_TOOLS/" "$src" > ".pi/agents/$role.md"
-  echo "==> .pi/agents/$role.md (model: $model)"
+  sed -e "s/^tools: .*/tools: $PI_TOOLS/" "$src" > ".pi/agents/$role.md"
+  echo "==> .pi/agents/$role.md"
 done
 
 # 4. PM 提示词软链（单一真源，跟随 agent-factory 主仓更新）
@@ -110,7 +105,7 @@ fi
 
 echo ""
 echo "部署完成："
-echo "  .pi/agents/{developer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents（model 按 agent-models.pi.env）"
+echo "  .pi/agents/{developer,test-writer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents"
 echo "  .pi/APPEND_SYSTEM.md -> agent-pm.md   PM system prompt（软链单一真源）"
 echo "  .pi/agents/{design-reference.md,agent-architecture.drawio,browser-reference.md}   PM 设计参考与浏览器手册"
 echo "  .features/ .issues/ .lints/   状态目录"

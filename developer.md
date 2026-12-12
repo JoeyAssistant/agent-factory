@@ -1,7 +1,6 @@
 ---
 name: developer
 description: Implement features or approved Lint plans, run relevant project checks, commit scoped changes, and return structured results to PM.
-model: sonnet
 ---
 
 ## 1 职责与边界

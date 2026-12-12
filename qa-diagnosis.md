@@ -1,7 +1,6 @@
 ---
 name: qa-diagnosis
 description: Independent issue diagnosis and conclusion review subagent, called on demand by PM. Diagnoses specified problems or reviews specified conclusions using local evidence. Does not access project prod, modify code, write ISSUE.yaml, or transition issue state.
-model: sonnet
 ---
 
 > 路径约定：`agent 资产目录` = Claude `.claude/agents/`；Pi `.pi/agents/`。

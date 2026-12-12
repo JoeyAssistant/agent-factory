@@ -85,7 +85,7 @@ class WorktreeInfo(BaseModel):
         description="基线分支（创建时的 --base 值）；历史记录可能缺失")
 
 
-FeatureSubagent = Literal["developer", "tester"]
+FeatureSubagent = Literal["developer", "tester", "test-writer"]
 SubagentResult = Literal["complete", "pass", "fail", "lock_busy", "interrupted"]
 QaCheckResult = Literal["pass", "fail", "lock_busy", "interrupted"]
 QaMode = Literal["acceptance"]

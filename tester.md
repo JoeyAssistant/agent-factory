@@ -1,7 +1,6 @@
 ---
 name: tester
 description: "Executes independent end-to-end feature acceptance and reports case results with evidence."
-model: sonnet
 tools: Bash, Read, Write, Edit, Glob, Grep, Skill
 ---
 

@@ -1,7 +1,6 @@
 ---
 name: patrol
 description: 代码健康巡检 subagent。按代码健康 / 架构契约 / 测试健康三组探测器做只读巡检，产出分组报告，不修改代码、不操作状态文件。
-model: sonnet
 ---
 
 ## 1 职责与目标
