@@ -672,7 +672,7 @@ feature 进入 implementing，且存在 backend、业务模块或其他非前端
 本次规格范围：<spec 编号与模块>
 对应契约：<doc/ 契约文件与章节>
 已核实位置与测试入口：<如有，提供实现文件、函数与项目现有测试命令；无则省略此行>
-测试范围：<相关既有测试、需补充的回归用例及项目验证要求；执行见 developer.md §5.5>
+测试范围：<相关既有测试、需补充的回归用例及项目验证要求；执行见 developer.md §5.4>
 
 ## Project
 Name: <project-name>
@@ -705,7 +705,7 @@ tester 返回 `fail` 且已确认存在非前端实现缺陷，PM 按 §5.4.3 �
 ## Task
 【tester】修复：修复 feature #<NNN>: <title> 的非前端 tester 问题：<问题编号列表>。frontend 问题由 PM 修复。
 已有复现与定位证据：<如有，提供证据位置、相关文件或函数、本地数据路径；无则省略此行>
-测试范围：<本轮修复的回归用例、相关既有测试及项目验证要求；执行见 developer.md §5.5>
+测试范围：<本轮修复的回归用例、相关既有测试及项目验证要求；执行见 developer.md §5.4>
 
 ## Project
 Name: <project-name>
