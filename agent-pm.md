@@ -650,7 +650,7 @@ subagent 完成后，PM 按对应角色的规则记录结果、核实证据、�
 
 ### 5.3 developer
 
-Feature 常规开发与 tester 修复每次调度均先按 §5.3.3 创建执行记录；收到结果后先回填记录，再按本次任务的输出处理规则核实证据与处理状态。Lint 调度与收尾按 §5.7，不创建 Feature 执行记录。输入与输出字段以 `developer.md` §2 为准。工作流程、UT、自检与交付分别见其 §3、§5、§6。
+Feature 常规开发与 tester 修复每次调度均先按 §5.3.3 创建执行记录；收到结果后先回填记录，再按本次任务的输出处理规则核实证据与处理状态。Lint 调度与收尾按 §5.7，不创建 Feature 执行记录。输入与输出以 **agent 资产目录**下 `developer-io.md` 为准。工作流程、UT、自检与交付分别见其 §3、§5、§6。
 
 调度时提供固定 Base Commit 和项目适用的静态检查入口；使用 Ruff 时提供配置绝对路径。返修沿用原基线。收到 static_check 后核对实际命令、范围、结果及新增和存量诊断的处理。
 
@@ -688,7 +688,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 
 ##### 5.3.1.3 输出处理
 
-- **产出**：按 `developer.md` §2.4 返回结果；完成时包含 `commit_sha`、`static_check`、`suggested_status=null` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。`complete` 表示本次任务完成；文件清单与改动内容由 PM 通过 Git 提交获取。
+- **产出**：按 `developer-io.md` §2 返回结果；完成时包含 `commit_sha`、`static_check`、`suggested_status=null` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。`complete` 表示本次任务完成；文件清单与改动内容由 PM 通过 Git 提交获取。
 - **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端任务时，PM 继续实现 frontend，完成自检与代码提交；前端实现完成后调度 test-writer 做 E2E test smoking（§5.9.2），通过后再执行 `feature transition <id> --to qa-reviewing` 并调度 tester（§5.4）。仅涉及非前端代码时，核对完成后直接进入 tester。
 - **缺 `commit_sha`**：记录异常，调度 developer 补提交（兜底；正常路径下 Commit 前自检 + 输出契约已保证）
 - **`fail`**：状态保持 `implementing`（developer 不改状态）。PM 按 `reason` 解决阻塞——补设计（改 worktree 内 doc/）、调整调度指令、或与用户确认——然后重新调度 developer
@@ -923,9 +923,9 @@ reviewing 表示 PM 复核或 PR 待合入，不代表完成。LINT.yaml 保持�
 
 #### 5.7.3 整改、自检与 PM 复核
 
-工作区准备完成后置 implementing，按 developer.md §2.5 调度，传 LINT.yaml 绝对路径、worktree、固定 Base Commit、实际 Ruff Config 路径。Feature Directory、场景规格、Feature run 命令和默认 tester 流程不适用于此调度；同一任务已有实例运行时不重复调度。
+工作区准备完成后置 implementing，按 `developer-io.md` §1.4 调度，传 LINT.yaml 绝对路径、worktree、固定 Base Commit、实际 Ruff Config 路径。Feature Directory、场景规格、Feature run 命令和默认 tester 流程不适用于此调度；同一任务已有实例运行时不重复调度。
 
-- developer 按 plan 整改、自检，返回 lint_number、commit_sha、static_check 与实测 duration_s；其他输出沿用 developer.md §2.4。
+- developer 按 plan 整改、自检，返回 lint_number、commit_sha、static_check 与实测 duration_s；其他输出沿用 `developer-io.md` §2。
 - 收到完整交付后置 reviewing，核对 commit 存在、分支与范围正确、diff 符合 plan、验证已实际执行且结果适用于交付代码。批准目标须处理完成，新增诊断或本任务必需验证问题须解决；其他分组存量单独列出。Ruff 退出码 1 不直接等同失败，也不能只比较告警总数。
 - 缺提交、fail 或复核未通过时，PM 处理原因并组织返修，状态保持或回到 implementing。方案需要实质变更时先由 PM 修订并交用户确认，再继续；验证方法缺失先补齐 plan。默认不调 tester，确需独立验证时先对齐验证方式再安排。
 

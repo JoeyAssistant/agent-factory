@@ -80,7 +80,7 @@ if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
 fi
 
 # 3. subagents
-cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/tester.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" "$SCRIPT_DIR/patrol-comments.md" .claude/agents/
+cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/developer-io.md" "$SCRIPT_DIR/tester.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" "$SCRIPT_DIR/patrol-comments.md" .claude/agents/
 
 # 4. PM system prompt（随项目仓走，远程部署时启动命令自包含）
 cp "$SCRIPT_DIR/agent-pm.md" .claude/agents/
