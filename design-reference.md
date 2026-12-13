@@ -47,7 +47,7 @@ graph TD
 |---|------|------|------|
 | 1 | 独立源码 | `src/modules/<module_name>/` | 所有模块 |
 | 2 | 独立文档 | `doc/modules/<module_name>/` | 所有模块 |
-| 3 | 独立单元测试 | `test/unit/<module_name>/` | 已有【UT】或按项目约定需要增加【UT】的模块 |
+| 3 | 独立单元测试 | `test/unit/<module_name>/` | 所有模块 |
 
 **命名**：`<module_name>` 统一使用下划线（`module_name`），三处路径同名。
 
@@ -227,6 +227,9 @@ CLI 通过正常的包导入调用 Module 公开接口，不在 CLI 中计算目
   test/
     unit/
       <module_name>/
+        test_<接口函数名>.py   # 每个 api.md 接口一个文件，文件内只测该接口
+      <service_name>/
+        test_<接口函数名>.py
 ```
 
 ## 4. doc/modules/<module_name>/ 章节契约
