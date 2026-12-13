@@ -722,14 +722,18 @@ def list_features(status: str | None, priority: str | None, fmt: str) -> None:
             click.echo(f"{item.id:<5} {item.status.value:<15} {item.priority.value:<10} {item.title:<45} {summary}")
 
 
-# State machine: allowed transitions
+# State machine: allowed transitions. Any non-terminal state may go to cancelled (PM §3.2).
 ALLOWED_TRANSITIONS = {
     FeatureStatus.DRAFT: {FeatureStatus.EXPLORING, FeatureStatus.CANCELLED},
     FeatureStatus.EXPLORING: {FeatureStatus.DESIGNING, FeatureStatus.CANCELLED},
     FeatureStatus.DESIGNING: {FeatureStatus.APPROVED, FeatureStatus.CANCELLED},
     FeatureStatus.APPROVED: {FeatureStatus.IMPLEMENTING, FeatureStatus.CANCELLED},
-    FeatureStatus.IMPLEMENTING: {FeatureStatus.QA_REVIEWING},
-    FeatureStatus.QA_REVIEWING: {FeatureStatus.DONE, FeatureStatus.IMPLEMENTING},  # tester fail → implementing
+    FeatureStatus.IMPLEMENTING: {FeatureStatus.QA_REVIEWING, FeatureStatus.CANCELLED},
+    # qa-reviewing → implementing: tester fail fix; qa-reviewing → designing: reopen requirement design
+    FeatureStatus.QA_REVIEWING: {
+        FeatureStatus.DONE, FeatureStatus.IMPLEMENTING,
+        FeatureStatus.DESIGNING, FeatureStatus.CANCELLED,
+    },
     FeatureStatus.DONE: set(),
     FeatureStatus.CANCELLED: set(),
 }

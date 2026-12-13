@@ -123,7 +123,9 @@
 ### 3.2 Feature State
 
 draft → exploring → designing → approved → implementing → qa-reviewing → done
-任意状态 → cancelled
+qa-reviewing → implementing（tester fail 返修）→ qa-reviewing
+qa-reviewing → designing（重新进行需求开发，重走 approved 起的后续流程）
+任意非终态 → cancelled
 
 ### 3.3 Feature Workflow
 

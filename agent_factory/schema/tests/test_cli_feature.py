@@ -704,6 +704,46 @@ def test_feature_transition_invalid_path(tmp_path, monkeypatch):
     assert result.exit_code == 3  # invalid state path
 
 
+def test_feature_transition_qa_reviewing_to_cancelled_and_designing(tmp_path, monkeypatch):
+    """qa-reviewing 支持 cancel 与回退 designing 重新进行需求开发（PM §3.2）。"""
+    monkeypatch.chdir(tmp_path)
+    _setup_feature(tmp_path)
+    idx_file = tmp_path / ".features" / "index.yaml"
+    qa_state = (
+        "features:\n  - id: 1\n    title: '001-test-feature'\n"
+        "    status: qa-reviewing\n    priority: P2\n"
+    )
+
+    runner = CliRunner()
+    idx_file.write_text(qa_state)
+    result = runner.invoke(main, ["feature", "transition", "1", "--to", "cancelled"])
+    assert result.exit_code == 0, result.output
+    assert "qa-reviewing → cancelled" in result.output
+
+    idx_file.write_text(qa_state)
+    result = runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
+    assert result.exit_code == 0, result.output
+    assert "qa-reviewing → designing" in result.output
+    idx = load_yaml(idx_file)
+    assert idx["features"][0]["status"] == "designing"
+
+
+def test_feature_transition_implementing_to_cancelled(tmp_path, monkeypatch):
+    """任意非终态 → cancelled（PM §3.2）：implementing 支持取消。"""
+    monkeypatch.chdir(tmp_path)
+    _setup_feature(tmp_path)
+    idx_file = tmp_path / ".features" / "index.yaml"
+    idx_file.write_text(
+        "features:\n  - id: 1\n    title: '001-test-feature'\n"
+        "    status: implementing\n    priority: P2\n"
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["feature", "transition", "1", "--to", "cancelled"])
+    assert result.exit_code == 0, result.output
+    assert "implementing → cancelled" in result.output
+
+
 def test_feature_delete_requires_force(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
