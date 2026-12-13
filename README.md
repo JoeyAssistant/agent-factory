@@ -311,7 +311,7 @@ agent-workspace/
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
 | `patrol-comments.md` | 检视代码注释，输出优化建议报告 |
 | [claude-workflow-monitor](skills/claude-workflow-monitor/SKILL.md) | 在独立会话中观察 PM 与 subagent，分析耗时、返工和工作流改进点 |
-| [workflow-prompt-writing](skills/workflow-prompt-writing/SKILL.md) | 修改工作流提示词前检查规则归属，避免章节混放、重复定义和失效引用 |
+| [prompt-writer](skills/prompt-writer/SKILL.md) | 与用户协作编写 prompt、skill、项目文档等给 LLM 看的内容：先对齐目标与上下文，确定章节结构，再逐章节编写与自检 |
 
 ## Schema 模块
 
