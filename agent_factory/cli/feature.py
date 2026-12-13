@@ -13,7 +13,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
-from agent_factory.cases import case_design_issues, spec_design_issues
+from agent_factory.cases import case_design_issues, find_summary
 from agent_factory.cli.common import (
     dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
 )
@@ -145,9 +145,10 @@ def set_field(feature_id: int, field: str, value: str | None,
         except FileNotFoundError as exc:
             click.echo(format_error("NotFound", str(exc), None), err=True)
             sys.exit(2)
-        if (feature_directory / "SPEC.md").is_file() or (feature_directory / "specs").exists():
+        summary = find_summary(feature_directory)
+        if summary is not None or (feature_directory / "specs").exists():
             click.echo(format_error(
-                "InvalidField", "该 Feature 使用 SPEC.md；不要在 FEATURE.yaml 重复维护规格", str(feature_directory)),
+                "InvalidField", f"该 Feature 使用 {summary.name if summary else 'specs/'}；不要在 FEATURE.yaml 重复维护规格", str(feature_directory)),
                 err=True)
             sys.exit(4)
         if not sub:
@@ -192,9 +193,10 @@ def set_field(feature_id: int, field: str, value: str | None,
         except FileNotFoundError as exc:
             click.echo(format_error("NotFound", str(exc), None), err=True)
             sys.exit(2)
-        if (feature_directory / "SPEC.md").is_file() or (feature_directory / "specs").exists():
+        summary = find_summary(feature_directory)
+        if summary is not None or (feature_directory / "specs").exists():
             click.echo(format_error(
-                "InvalidField", "该 Feature 使用 SPEC.md；不要在 FEATURE.yaml 重复维护验收设计",
+                "InvalidField", f"该 Feature 使用 {summary.name if summary else 'specs/'}；不要在 FEATURE.yaml 重复维护验收设计",
                 str(feature_directory)), err=True)
             sys.exit(4)
         if not file_path:
@@ -556,10 +558,10 @@ def _render_feature_markdown(feature: Feature, directory: Path | None = None) ->
             f"**收益**: {feature.background.benefit}",
             "",
         ]
-    spec_document = directory / "SPEC.md" if directory is not None else None
-    if spec_document is not None and spec_document.is_file():
-        lines += ["## Acceptance Design", "", "Source: `SPEC.md`", ""]
-        lines.extend(spec_document.read_text(encoding="utf-8").splitlines())
+    summary = find_summary(directory) if directory is not None else None
+    if summary is not None:
+        lines += ["## Acceptance Design", "", f"Source: `{summary.name}`", ""]
+        lines.extend(summary.read_text(encoding="utf-8").splitlines())
         lines.append("")
     elif feature.spec:
         for module_name, module_spec in feature.spec.items():
@@ -744,14 +746,17 @@ def _validate_transition_requirements(current: FeatureStatus, target: FeatureSta
         if not bg or not (bg.benefit or "").strip():
             issues.append("background.benefit is empty")
     elif current == FeatureStatus.DESIGNING and target == FeatureStatus.APPROVED:
-        spec_path = directory / "SPEC.md"
-        if spec_path.is_file() or (directory / "specs").exists():
+        if (directory / "specs.md").is_file() or (directory / "specs").is_dir():
+            if feature.spec or feature.e2e_test_cases:
+                issues.append("specs/ 场景规格已存在时，FEATURE.yaml 不得同时维护 spec 或 e2e_test_cases")
+            if not list((directory / "specs").glob("*/spec.md")):
+                issues.append("specs/ 下没有 spec.md（至少需要一个可验收场景）")
+        elif (directory / "SPEC.md").is_file():
             if feature.spec or feature.e2e_test_cases:
                 issues.append("SPEC.md 已存在时，FEATURE.yaml 不得同时维护 spec 或 e2e_test_cases")
-            issues.extend(spec_design_issues(directory))
         else:
             if not feature.spec:
-                issues.append("SPEC.md 缺失（至少需要一个可验收场景）")
+                issues.append("场景规格缺失：specs/ 下无 spec.md，FEATURE.yaml 也无 spec（至少需要一个可验收场景）")
             issues.extend(acceptance_design_issues(feature))
             if not issues:
                 issues.extend(case_design_issues(directory, feature.spec))
@@ -767,7 +772,7 @@ def transition(feature_id: int, target: str) -> None:
 
     Cross-field checks:
     - exploring → designing: background.pain_point + benefit must be non-empty
-    - designing → approved: 检查 SPEC.md 汇总表及 specs/<编号>/spec.md 五章结构；历史格式保持兼容
+    - designing → approved: specs/ 下至少一个 spec.md，FEATURE.yaml 不重复维护；历史 YAML 格式保持兼容
     - approved → implementing: no extra check
     """
     try:

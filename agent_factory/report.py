@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
 
-from agent_factory.cases import read_case_designs, read_spec_designs, spec_design_issues
+from agent_factory.cases import find_summary, read_case_designs
 from agent_factory.schema.feature import E2ETestCase, ModuleSpec, SpecFunction
 
 
@@ -31,19 +31,18 @@ VIDEO_SUFFIXES = {".webm", ".mp4", ".ogg"}
 
 def acceptance_basis_digest(data: dict, directory: Path | None = None) -> str:
     """摘要场景汇总及各 spec.md；历史 Feature 保持原摘要算法。"""
-    spec_document = directory / "SPEC.md" if directory is not None else None
-    if directory is not None and (spec_document.is_file() or (directory / "specs").exists()):
-        issues = spec_design_issues(directory)
-        if issues:
-            raise ValueError("SPEC.md 尚未达到验收格式：" + "；".join(issues))
-        if (directory / "specs").is_dir():
-            documents = {"SPEC.md": spec_document.read_text(encoding="utf-8")}
-            documents.update({f"specs/{spec_id}/spec.md": content
-                              for spec_id, content in read_spec_designs(directory).items()})
+    if directory is not None:
+        summary = find_summary(directory)
+        spec_files = sorted((directory / "specs").glob("*/spec.md"))
+        if spec_files:
+            documents = {summary.name: summary.read_text(encoding="utf-8")} if summary else {}
+            documents.update({f"specs/{path.parent.name}/spec.md": path.read_text(encoding="utf-8")
+                              for path in spec_files})
             encoded = json.dumps(documents, ensure_ascii=False, sort_keys=True,
                                  separators=(",", ":")).encode("utf-8")
             return hashlib.sha256(encoded).hexdigest()
-        return hashlib.sha256(spec_document.read_bytes()).hexdigest()
+        if summary is not None:
+            return hashlib.sha256(summary.read_bytes()).hexdigest()
 
     # 按模型补齐默认字段，避免 run start 等常规写入规范化既有 YAML 后，
     # 仅因 inputs / id 等默认值显式落盘就使摘要变化。

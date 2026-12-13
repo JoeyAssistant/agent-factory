@@ -62,38 +62,6 @@ def test_spec_document_approves_and_show_reads_it(project):
     assert not stored.get("spec") and not stored.get("e2e_test_cases")
 
 
-@pytest.mark.parametrize("mutation", [
-    "missing", "empty", "no-scenarios", "bad-heading", "duplicate", "no-goal",
-    "no-input", "no-steps", "empty-expectation", "no-cleanup", "placeholder",
-])
-def test_incomplete_spec_preserves_files_and_state(project, mutation):
-    directory, _, runner = project
-    path = directory / "SPEC.md"
-    body = path.read_text()
-    replacements = {
-        "empty": "",
-        "no-scenarios": "# 需求规格\n尚未设计\n",
-        "bad-heading": body.replace("## SPEC-001：", "## SPEC-1："),
-        "duplicate": body + "\n" + SCENARIO,
-        "no-goal": body.replace("用户在记录页面保存一条记录，重新进入时仍能查看该记录。", ""),
-        "no-input": body.replace("- 输入与准备：名称为 sample 的独立记录；确认列表没有同名记录", ""),
-        "no-steps": body.replace("1. 填写 sample 并保存\n2. 重新打开记录列表", ""),
-        "empty-expectation": body.replace("记录列表包含 sample", ""),
-        "no-cleanup": body.replace("1. 删除本次创建的记录", ""),
-        "placeholder": body.replace("记录列表包含 sample", "<具体结果>"),
-    }
-    if mutation == "missing":
-        path.unlink()
-    else:
-        path.write_text(replacements[mutation], encoding="utf-8")
-    files = [directory / "FEATURE.yaml", directory.parent / "index.yaml"]
-    before = [item.read_bytes() for item in files]
-    response = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert response.exit_code == 1, response.output
-    assert "SPEC" in response.output
-    assert [item.read_bytes() for item in files] == before
-
-
 def test_multiple_scenarios_and_no_cleanup_are_supported(project):
     directory, _, runner = project
     body = "# 需求规格\n\n" + SCENARIO.replace("1. 删除本次创建的记录", "无需清理")
