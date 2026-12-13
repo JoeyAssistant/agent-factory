@@ -4,9 +4,6 @@ description: "Executes independent end-to-end feature acceptance and reports cas
 tools: Bash, Read, Write, Edit, Glob, Grep, Skill
 ---
 
-> 路径约定：`agent 资产目录` = Claude `.claude/agents/`；Pi `.pi/agents/`。
-> `项目 Skill 目录` = Claude `.claude/skills/`；Pi `.pi/skills/`。
-
 ## 1 职责与目标
 
 ### 定位

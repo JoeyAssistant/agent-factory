@@ -43,7 +43,9 @@ script/init-project.sh <target-project-dir> [--prod <prod-root>] [--base-branch 
 
 ### 1. 设置 PM 为 system prompt
 
-将 `agent-pm.md` 的内容作为项目的 system prompt 使用：
+`agent-pm.md` 与各角色文件是宿主中立的源文件，部署脚本按目标宿主渲染（`script/render-prompt.py <pi-agent|claude>`）后再落盘：正文的「agent 资产目录」「项目 Skill 目录」替换为实际路径，§5.2.1「调用方式」整节从 `<target>-subagent-dispatch.md` 填入；Pi 部署另把角色文件 `tools:` 行替换为 Pi 工具集。
+
+将渲染后的 `agent-pm.md` 内容作为项目的 system prompt 使用：
 - 通过 Claude Code 的 `--system-prompt` 参数
 - 或写入项目的 `CLAUDE.md`
 - 或通过 Claude Code 的 append-system-prompt 机制
@@ -303,7 +305,9 @@ agent-workspace/
 
 | 文件 | 用途 |
 |------|------|
-| `agent-pm.md` | PM system prompt，用户主入口，负责需求设计、前端实现与工作流调度 |
+| `agent-pm.md` | PM system prompt 源文件，用户主入口，负责需求设计、前端实现与工作流调度；路径术语与子代理机制为宿主中立写法，部署时渲染 |
+| `<target>-subagent-dispatch.md` | 宿主特定的 §5.2.1「调用方式」整节，文件名自带目标名（`pi-agent-` / `claude-`）；占位符 `{{X_Y}}` 对应 `<target>-x-y.md`；资产路径映射内置在渲染器 `TARGET_PATHS` |
+| `script/render-prompt.py` | 按目标渲染 PM 正文（`<target> -o <file>`）与全部角色文件（`<target> --agents <dir>`）；供两个 init 脚本调用 |
 | `design-reference.md` | PM 设计阶段按需参考手册 |
 | `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |

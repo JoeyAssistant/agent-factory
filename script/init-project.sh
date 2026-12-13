@@ -79,11 +79,11 @@ if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
   echo "==> .gitignore 已追加 .patrol/"
 fi
 
-# 3. subagents
-cp "$SCRIPT_DIR/developer.md" "$SCRIPT_DIR/developer-io.md" "$SCRIPT_DIR/tester.md" "$SCRIPT_DIR/qa-diagnosis.md" "$SCRIPT_DIR/patrol.md" "$SCRIPT_DIR/patrol-py-lint.md" "$SCRIPT_DIR/patrol-comments.md" .claude/agents/
+# 3. subagents（路径术语按 claude 宿主替换）
+python3 "$SCRIPT_DIR/script/render-prompt.py" claude --agents .claude/agents
 
-# 4. PM system prompt（随项目仓走，远程部署时启动命令自包含）
-cp "$SCRIPT_DIR/agent-pm.md" .claude/agents/
+# 4. PM system prompt（按 claude 宿主渲染；随项目仓走，远程部署时启动命令自包含）
+python3 "$SCRIPT_DIR/script/render-prompt.py" claude -o .claude/agents/agent-pm.md
 
 # 5. PM 设计阶段参考资产（与 subagents 同落点，不进项目根）
 cp "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" .claude/agents/

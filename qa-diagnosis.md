@@ -3,8 +3,6 @@ name: qa-diagnosis
 description: Independent issue diagnosis and conclusion review subagent, called on demand by PM. Diagnoses specified problems or reviews specified conclusions using local evidence. Does not access project prod, modify code, write ISSUE.yaml, or transition issue state.
 ---
 
-> 路径约定：`agent 资产目录` = Claude `.claude/agents/`；Pi `.pi/agents/`。
-
 ## 1 职责与目标
 
 ### 1.1 定位
@@ -260,4 +258,3 @@ Workspace: <主仓根目录>
 | critical | 功能完全不可用或数据丢失 | 核心流程无法完成、数据写入失败、服务启动崩溃 |
 | major | 功能部分不可用或行为与需求不符 | 场景主流程失败、数据字段与约定不一致、API 返回结构错误 |
 | minor | 不影响功能但需改进 | 日志缺少根因线索、UI 细节与设计不符、非关键字段展示异常 |
-
