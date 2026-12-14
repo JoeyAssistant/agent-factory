@@ -2,9 +2,10 @@
 """worktree command group - feature 绑定的 git worktree 生命周期管理.
 
 约定：
-- worktree 目录：.worktrees/feat-<NNN>-<slug>（.gitignore 忽略）
+- worktree 目录：.features/<NNN>-<slug>/worktree（随 feature 目录，.gitignore 忽略 .features/）
 - 分支：feature/<NNN>-<slug>
 - 绑定记录写入 FEATURE.yaml worktree 字段（name/branch/path）
+- 历史记录可能指向旧位置 .worktrees/feat-<NNN>-<slug>；remove/list 读记录中的 path，不迁移
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from agent_factory.cli.common import (
 from agent_factory.schema import Feature, FeatureIndex
 from agent_factory.schema.feature import FeatureStatus
 
-WORKTREES_DIR = ".worktrees"
+WORKTREE_SUBDIR = "worktree"
 
 
 def _worktree_doc() -> str:
@@ -76,7 +77,7 @@ def _load_feature_with_worktree(feature_id: int) -> tuple[Path, Path, Feature]:
 def new(feature_id: int, base: str) -> None:
     """为 feature 创建 worktree + 分支，并把绑定记录写入 FEATURE.yaml.
 
-    目录 .worktrees/feat-<NNN>-<slug>，分支 feature/<NNN>-<slug>。
+    目录 <feature 目录>/worktree，分支 feature/<NNN>-<slug>。
     """
     feature_dir, feat_path, feature = _load_feature_with_worktree(feature_id)
 
@@ -89,9 +90,16 @@ def new(feature_id: int, base: str) -> None:
         sys.exit(1)
 
     dir_name = feature_dir.name  # e.g. 002-example-feature
-    name = f"feat-{dir_name}"
     branch = f"feature/{dir_name}"
-    path = Path(WORKTREES_DIR) / name
+    path = feature_dir / WORKTREE_SUBDIR
+
+    if path.exists():
+        click.echo(format_error(
+            "AlreadyExists",
+            f"worktree 目录已存在但未绑定: {path}",
+            "确认无价值后删除该目录，或 worktree list 核对 git 登记",
+        ), err=True)
+        sys.exit(1)
 
     r = _git("worktree", "add", str(path), "-b", branch, base)
     if r.returncode != 0:
@@ -99,7 +107,7 @@ def new(feature_id: int, base: str) -> None:
 
     # 写 FEATURE.yaml worktree 记录（相对路径，不含 ./ 前缀；base 记基线分支）
     data = load_yaml(feat_path)
-    data["worktree"] = {"name": name, "branch": branch, "path": str(path), "base": base}
+    data["worktree"] = {"name": dir_name, "branch": branch, "path": str(path), "base": base}
     try:
         validated = Feature.model_validate(data)
     except ValidationError as exc:

@@ -63,16 +63,10 @@ if [[ ! -d .git ]]; then
   echo "==> git init 完成"
 fi
 
-# 2. 目录结构
-mkdir -p .features .issues .lints .claude/agents .worktrees
+# 2. 目录结构（feature worktree 位于 .features/<NNN>-<slug>/worktree，不再有独立 .worktrees/）
+mkdir -p .features .issues .lints .claude/agents
 
-# 2.1 .gitignore 追加 .worktrees/（feature 并行开发的 worktree 落点，不入库）
-if ! grep -qx '.worktrees/' .gitignore 2>/dev/null; then
-  echo '.worktrees/' >> .gitignore
-  echo "==> .gitignore 已追加 .worktrees/"
-fi
-
-# 2.2 .gitignore 追加 .patrol/（patrol 巡检报告目录，过程性产物不入库）
+# 2.1 .gitignore 追加 .patrol/（patrol 巡检报告目录，过程性产物不入库）
 mkdir -p .patrol
 if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
   echo '.patrol/' >> .gitignore
@@ -129,8 +123,7 @@ echo "  .claude/agents/{developer,tester,qa-diagnosis,patrol,patrol-py-lint,patr
 echo "  .claude/agents/agent-pm.md   PM system prompt"
 echo "  .claude/agents/{design-reference.md,agent-architecture.drawio}   PM 设计参考"
 echo "  .claude/agents/browser-reference.md   浏览器通道手册（所有 agent 共用）"
-echo "  .features/ .issues/ .lints/   状态目录"
-echo "  .worktrees/   feature 并行开发 worktree 落点（已入 .gitignore）"
+echo "  .features/ .issues/ .lints/   状态目录（feature worktree 位于 .features/<NNN>-<slug>/worktree）"
 echo "  .patrol/   patrol 巡检报告目录（已入 .gitignore）"
 [[ -n "$PROD_ROOT" ]] && echo "  .claude/agents/agent-factory.yaml   topology: split"
 echo ""

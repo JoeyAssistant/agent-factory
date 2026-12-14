@@ -50,9 +50,9 @@ if [[ ! -d .git ]]; then
   echo "==> git init 完成"
 fi
 
-# 2. 目录结构 + .gitignore 追加
-mkdir -p .features .issues .lints .pi/agents .worktrees
-for entry in .worktrees/ .patrol/; do
+# 2. 目录结构（feature worktree 位于 .features/<NNN>-<slug>/worktree，不再有独立 .worktrees/）
+mkdir -p .features .issues .lints .pi/agents
+for entry in .patrol/; do
   mkdir -p "${entry%/}"
   grep -qx "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; echo "==> .gitignore 已追加 $entry"; }
 done
@@ -104,8 +104,7 @@ echo "部署完成："
 echo "  .pi/agents/{developer,test-writer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents"
 echo "  .pi/agents/agent-pm.md   PM system prompt（pi 宿主渲染产物）；.pi/APPEND_SYSTEM.md 软链到它"
 echo "  .pi/agents/{design-reference.md,agent-architecture.drawio,browser-reference.md,spec-template.md,e2e-template.md,test-writer-io.md,developer-io.md}   PM 设计参考与浏览器手册、场景规格与 E2E 执行说明模板、test-writer 输入输出、developer 输入输出"
-echo "  .features/ .issues/ .lints/   状态目录"
-echo "  .worktrees/   feature worktree 落点（已入 .gitignore）"
+echo "  .features/ .issues/ .lints/   状态目录（feature worktree 位于 .features/<NNN>-<slug>/worktree）"
 echo ""
 echo "启动 PM："
 echo "  cd $TARGET && pi    # 首次启动会请求项目信任，批准即可自动加载 APPEND_SYSTEM"

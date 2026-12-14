@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,7 @@ from agent_factory.cli.common import (
     dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
 )
 from agent_factory.cli.report import report_group
+from agent_factory.cli.worktree import WORKTREE_SUBDIR
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import (
@@ -839,6 +841,16 @@ def delete(feature_id: int, force: bool) -> None:
     except FileNotFoundError as exc:
         click.echo(format_error("NotFound", str(exc), None), err=True)
         sys.exit(2)
+
+    # worktree 位于 feature 目录内：先用 git 移除登记，否则删目录后留下悬空的 worktree 记录
+    wt_path = feature_dir / WORKTREE_SUBDIR
+    if wt_path.exists():
+        subprocess.run(["git", "worktree", "remove", "--force", str(wt_path)],
+                       capture_output=True, text=True, check=False)
+        # 失败时（目录存在但 git 未登记，如手工副本）直接删目录，再清掉可能悬空的记录
+        if wt_path.exists():
+            shutil.rmtree(wt_path, ignore_errors=True)
+        subprocess.run(["git", "worktree", "prune"], capture_output=True, text=True, check=False)
 
     # Remove directory
     shutil.rmtree(feature_dir)

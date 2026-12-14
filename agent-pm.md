@@ -90,7 +90,7 @@
 - deploy # 上线变更清单：代码合入后需要人工完成的操作，一条一行，写清「做什么 + 怎么算完成」；无则空列表
   1. <一句话变更>
 - worktree # worktree 绑定记录（worktree new 时 CLI 写入，remove 时清除；不可 set）
-    - name   # worktree 目录名（.worktrees/feat-<NNN>-<slug>，相对路径）
+    - name   # worktree 目录名（即 feature 目录名 <NNN>-<slug>）
     - branch # feature 分支（feature/<NNN>-<slug>）
     - path   # worktree 路径（相对路径）
     - base   # 基线分支（创建时与用户确认；worktree 从它分出、最终合回它）
@@ -323,7 +323,7 @@ review内容按照以下模板给出
 
 - PM 与所有实例的 cwd 固定在主仓根目录；状态操作（`agent-factory` CLI）只落主仓 `.features/` `.issues/` 唯一状态记录
 - 代码操作（写 doc/、PM 前端设计与实现、developer 实现、tester 验收）一律指向 feature worktree 路径：读写文件用绝对路径，git 用 `git -C <worktree>`
-- 一 feature ↔ 一分支 ↔ 一 worktree，同名同源：`.worktrees/feat-<NNN>-<slug>` ↔ `feature/<NNN>-<slug>`
+- 一 feature ↔ 一分支 ↔ 一 worktree：worktree 位于 feature 目录内 `.features/<NNN>-<slug>/worktree`，分支 `feature/<NNN>-<slug>`
 - 实例绑定 = 对话绑定：用户在哪个实例提哪个 feature，该实例即负责，无需环境检测
 
 #### 3.4.2 worktree 生命周期
@@ -888,7 +888,7 @@ reviewing → implementing（返修）；用户明确取消 → cancelled
 
 reviewing 表示 PM 复核或 PR 待合入，不代表完成。LINT.yaml 保持五个字段；PM 在任务目录的 RESULT.md 简要保存实际交付、验证结果、基线和 PR 链接，供续跑与核对。需保留的原始输出由 PM 保存到任务目录并引用，避免清理 worktree 后丢失。
 
-初版串行推进。首次修改前按 §3.4.2 的基线分支选择规则确定已配置或已确认的 ref，用原生 Git 创建分支 `lint/<任务目录>` 和 worktree `.worktrees/lint-<任务目录>`，记录实际起点 commit。只复用基线选择规则，不调用 Feature worktree CLI。已有工作区先用 `git worktree list` 和分支核实再复用；后一项从已合入的最新基线开始，目标或修法实质变化时更新方案并交用户确认。
+初版串行推进。首次修改前按 §3.4.2 的基线分支选择规则确定已配置或已确认的 ref，用原生 Git 创建分支 `lint/<任务目录>` 和 worktree `.lints/<任务目录>/worktree`，记录实际起点 commit。只复用基线选择规则，不调用 Feature worktree CLI。已有工作区先用 `git worktree list` 和分支核实再复用；后一项从已合入的最新基线开始，目标或修法实质变化时更新方案并交用户确认。
 
 #### 5.7.3 整改、自检与 PM 复核
 

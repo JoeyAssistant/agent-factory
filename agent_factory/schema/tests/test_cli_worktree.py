@@ -49,20 +49,20 @@ def test_worktree_new_creates_dir_branch_and_record(tmp_path, monkeypatch):
 
     result = runner.invoke(main, ["worktree", "new", "1"])
     assert result.exit_code == 0, result.output
-    assert "Created worktree: .worktrees/feat-001-example-feature" in result.output
+    assert "Created worktree: .features/001-example-feature/worktree" in result.output
     assert "feature/001-example-feature" in result.output
 
     # 目录与分支存在
-    assert (tmp_path / ".worktrees" / "feat-001-example-feature").is_dir()
+    assert (tmp_path / ".features" / "001-example-feature" / "worktree").is_dir()
     branches = _git(tmp_path, "branch", "--list").stdout
     assert "feature/001-example-feature" in branches
 
     # FEATURE.yaml 记录写入（未传 --base 时基线分支为 HEAD）
     data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
     assert data["worktree"] == {
-        "name": "feat-001-example-feature",
+        "name": "001-example-feature",
         "branch": "feature/001-example-feature",
-        "path": ".worktrees/feat-001-example-feature",
+        "path": ".features/001-example-feature/worktree",
         "base": "HEAD",
     }
 
@@ -119,7 +119,7 @@ def test_worktree_remove_rejects_non_done(tmp_path, monkeypatch):
     assert result.exit_code == 3
     assert "非 done" in result.output
     # worktree 与分支仍在
-    assert (tmp_path / ".worktrees" / "feat-001-example-feature").is_dir()
+    assert (tmp_path / ".features" / "001-example-feature" / "worktree").is_dir()
 
 
 def test_worktree_remove_done_cleans_all(tmp_path, monkeypatch):
@@ -135,7 +135,7 @@ def test_worktree_remove_done_cleans_all(tmp_path, monkeypatch):
     assert "Removed worktree" in result.output
 
     # 目录删除、分支删除、记录清除
-    assert not (tmp_path / ".worktrees" / "feat-001-example-feature").exists()
+    assert not (tmp_path / ".features" / "001-example-feature" / "worktree").exists()
     branches = _git(tmp_path, "branch", "--list").stdout
     assert "feature/001-example-feature" not in branches
     data = load_yaml(tmp_path / ".features" / "001-example-feature" / "FEATURE.yaml")
@@ -152,7 +152,7 @@ def test_worktree_remove_tolerates_missing_branch(tmp_path, monkeypatch):
     _set_status_done(tmp_path)
 
     # 模拟分支已被删除（平台删源分支 + 本地 prune）
-    _git(tmp_path, "worktree", "remove", "--force", ".worktrees/feat-001-example-feature")
+    _git(tmp_path, "worktree", "remove", "--force", ".features/001-example-feature/worktree")
     _git(tmp_path, "branch", "-D", "feature/001-example-feature")
 
     result = runner.invoke(main, ["worktree", "remove", "1"])
@@ -170,3 +170,37 @@ def test_worktree_remove_without_record_not_found(tmp_path, monkeypatch):
     result = runner.invoke(main, ["worktree", "remove", "1"])
     assert result.exit_code == 2
     assert "无 worktree 绑定记录" in result.output
+
+
+def test_worktree_new_rejects_existing_unbound_dir(tmp_path, monkeypatch):
+    """feature 目录下已有 worktree/ 但未绑定时拒绝创建，避免 git worktree add 报错难懂。"""
+    monkeypatch.chdir(tmp_path)
+    _init_repo(tmp_path)
+    runner = CliRunner()
+    _new_feature(runner)
+    stale = tmp_path / ".features" / "001-example-feature" / "worktree"
+    stale.mkdir()
+    (stale / "README.md").write_text("手工副本")
+
+    result = runner.invoke(main, ["worktree", "new", "1"])
+    assert result.exit_code == 1
+    assert "目录已存在但未绑定" in result.output
+    assert (stale / "README.md").exists()  # 不动用户文件
+
+
+def test_feature_delete_removes_nested_worktree_registration(tmp_path, monkeypatch):
+    """worktree 在 feature 目录内：delete 须先用 git 移除登记，不留悬空记录。"""
+    monkeypatch.chdir(tmp_path)
+    _init_repo(tmp_path)
+    runner = CliRunner()
+    _new_feature(runner)
+    runner.invoke(main, ["worktree", "new", "1"])
+    wt = tmp_path / ".features" / "001-example-feature" / "worktree"
+    assert wt.is_dir()
+
+    result = runner.invoke(main, ["feature", "delete", "1", "--force"])
+    assert result.exit_code == 0, result.output
+    assert not wt.exists()
+    listing = _git(tmp_path, "worktree", "list", "--porcelain").stdout
+    assert "001-example-feature" not in listing
+    assert "prunable" not in listing
