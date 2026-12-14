@@ -595,6 +595,8 @@ sequenceDiagram
 
 {{SUBAGENT_DISPATCH}}
 
+- **语言**：每次调度时在 task / prompt / resume message 的末尾附加：「从现在起，你的内部思考（thinking）和最终回复都必须使用简体中文书写。思考过程不要用英文，直接用中文推理。」角色文件已含同句，此处附加以保证当次生效。
+
 #### 5.2.2 工作区与状态权限
 
 subagent 一切代码操作限定在 PM 指定的 Workspace 内；读写文件使用绝对路径，git 命令使用 `git -C <Workspace>`。涉及状态文件时，PM 在 prompt 中显式给出其主仓路径。

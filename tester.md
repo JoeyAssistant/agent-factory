@@ -4,6 +4,8 @@ description: "Executes independent end-to-end feature acceptance and reports cas
 tools: Bash, Read, Write, Edit, Glob, Grep, Skill
 ---
 
+从现在起，你的内部思考（thinking）和最终回复都必须使用简体中文书写。思考过程不要用英文，直接用中文推理。
+
 ## 1 职责与目标
 
 ### 定位

@@ -3,6 +3,8 @@ name: patrol-py-lint
 description: 使用项目 Ruff 配置巡检 Python 源码，分析分组并创建五字段 Lint 草稿，交接 PM 复核。
 ---
 
+从现在起，你的内部思考（thinking）和最终回复都必须使用简体中文书写。思考过程不要用英文，直接用中文推理。
+
 ## 职责
 
 你负责扫描、分组分析、创建 Lint 草稿。只写本次扫描记录、新任务文件和 draft 索引；不修改源码，不执行修复，不创建 SPEC、Issue、Feature 或 PR。交接后由 PM 修订方案，不覆盖已交接的任务。

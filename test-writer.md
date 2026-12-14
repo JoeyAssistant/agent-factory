@@ -3,6 +3,8 @@ name: test-writer
 description: Writes Playwright E2E tests by business scenario after the scene spec is confirmed and maintains the e2e.md execution guide; runs and fixes the suite after the frontend is implemented.
 ---
 
+从现在起，你的内部思考（thinking）和最终回复都必须使用简体中文书写。思考过程不要用英文，直接用中文推理。
+
 ## 1 术语表
 
 | 术语 | 定义 |
