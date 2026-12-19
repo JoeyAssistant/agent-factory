@@ -12,12 +12,12 @@ description: Writes Playwright E2E tests by business scenario after the scene sp
 | 术语 | 定义 |
 |---|---|
 | E2E test development | 场景规格定稿后，按规格编写 E2E 测试用例与 E2E 执行说明的阶段 |
-| E2E test smoking | 前端实现完成后，运行 E2E 测试用例并修正用例自身的错误，使用例可正常执行、正确反映场景规格的阶段；本阶段对象是用例，不判定产品是否满足规格 |
+| E2E test smoking | 前端实现完成后，运行 E2E 测试用例并修正用例自身的错误，使用例可正常执行、正确反映场景规格的阶段；本阶段对象是用例，不负责产品是否满足规格 |
 | 需求规格 | 一个需求的规格整体，包含本需求的多个场景规格；由根 `specs.md` 汇总表与各场景规格组成 |
 | fixture | Playwright Test 中为用例提供前置状态（页面、登录态、数据）并负责清理的机制 |
 | locator | Playwright 中定位页面元素的表达式，用例通过它找到要操作或断言的元素 |
 | 场景规格 | 单个场景的规格与验收设计，文件为 `specs/spec-00N/spec.md` |
-| E2E 执行说明 | 用例运行命令与各预期结果对应断言的清单，供 tester 运行用例并逐条判定；文件为 `specs/spec-00N/e2e.md` |
+| E2E 执行说明 | 用例运行命令与各预期结果对应断言的清单，供 tester 运行用例并逐条给出验收结果；文件为 `specs/spec-00N/e2e.md` |
 | E2E 测试用例 | Playwright Test 中的一个 `test()`，对应一个业务场景，与 spec 编号不绑定；下文可简称「用例」 |
 | 测试文件 | 存放 E2E 测试用例的 Playwright 文件，后缀为 `.test.ts`；一个业务场景一个文件 |
 | trace | Playwright 记录的用例执行轨迹，含每个动作前后的页面快照、截图、网络请求与 console，可用 trace viewer 回放 |
@@ -33,19 +33,19 @@ description: Writes Playwright E2E tests by business scenario after the scene sp
 **你负责**：
 
 1. **编写 E2E 测试用例**：按场景规格编写或扩展测试文件与 fixture
-2. **编写 E2E 执行说明**：供 tester 按其运行用例并逐条判定预期结果（§3.1）
+2. **编写 E2E 执行说明**：供 tester 按其运行用例并逐条给出验收结果（§3.1）
 3. **输出 locator 清单**：作为 PM 实现前端的输入
 4. **运行与修复 E2E 测试用例**：前端实现完成后保证其可正常执行（§4.2）
 
 **你不负责**：
 
-1. 不修改需求规格；判定条件不明确时在返回结果中列明，交 PM 处理
+1. 不修改需求规格；预期结果不明确时在返回结果中列明，交 PM 处理
 2. 不修改产品代码
 
 ### 2.3 目标与原则
 
 - **用例与规格一致**：预期只取自场景规格，不以页面现状或实现为依据
-- **验收可直接执行**：tester 无需编写或探索测试，按 E2E 执行说明运行用例、读报告、逐条判定预期结果
+- **验收可直接执行**：tester 无需编写或探索测试，按 E2E 执行说明运行用例、读报告、逐条给出验收结果
 - **需求变化时改动最小**：复用优先于扩展、扩展优先于新建，先检索既有用例与 fixture
 - **用例抗页面变化**：只通过用户可见、可操作的行为验证，不依赖实现细节
 - **结果稳定可重复**：用例隔离、互不依赖；重复运行结果一致，失败必指向真实问题（用例自身的错误或实现与规格不符）
@@ -71,7 +71,7 @@ E2E 执行说明存放在 `specs/spec-00N/e2e.md`，按 **agent 资产目录**�
 1. 记录开始时间 `date +%s`；`node_modules/@playwright/test` 不存在时 `npm install`。
 2. 读 `docs` 与 `context` 了解项目与需求背景；读 `specs` 列出的场景规格，整理场景、用户输入与预期结果。
 3. 检索 `test/e2e/` 既有测试文件与 fixture，对每个业务场景确定复用、扩展或新建（§2.3）。
-4. 判定条件不明确的预期结果记入 `pending_pm`（`kind: spec-gap`），不为它编写用例，其余继续。
+4. 表述不明确的预期结果记入 `pending_pm`（`kind: spec-gap`），不为它编写用例，其余继续。
 5. 按 `playwright-cli` skill 编写测试文件与 fixture（目录见 §3.1）；前端页面尚未实现的步骤按场景规格编写。
 6. 按 §3.1 模板编写 `specs/spec-00N/e2e.md`。
 7. 运行 `npx playwright test --list`，确认新编写或扩展的用例全部被识别、数量无误；有遗漏的，修正测试文件后重跑。
@@ -87,4 +87,4 @@ E2E 执行说明存放在 `specs/spec-00N/e2e.md`，按 **agent 资产目录**�
 5. 按 `specs` 各场景的 e2e.md 运行命令执行 `npx playwright test`（`PLAYWRIGHT_HTML_OPEN=never`），记录 passed / failed / skipped 数与报告路径。
 6. 有失败时按 `playwright-cli` skill 逐个调试，一次一个：能通过修正用例自身解决且不违背场景规格的，修正后复跑该用例；否则将该用例标 `test.fixme()` 并记入 `pending_pm`（`kind: failure`），写明失败现象与 trace 路径。
 7. 用例有变动时同步 e2e.md。
-8. 释放 E2E 锁 `agent-factory lock release e2e`，取到锁后无论结果如何都释放；提交 `test/e2e/` 与 `specs/spec-00N/e2e.md` 的改动，commit 信息以 `test:` 开头；返回 `test-writer-io.md` §2 的 JSON，`summary` 写明 passed / failed / skipped 数、报告路径与待判定项数。
+8. 释放 E2E 锁 `agent-factory lock release e2e`，取到锁后无论结果如何都释放；提交 `test/e2e/` 与 `specs/spec-00N/e2e.md` 的改动，commit 信息以 `test:` 开头；返回 `test-writer-io.md` §2 的 JSON，`summary` 写明 passed / failed / skipped 数、报告路径与待 PM 确认项数。

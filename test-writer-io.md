@@ -38,7 +38,7 @@ pending_resolution:                # 上一轮 pending_pm 逐项处理；首次�
 | `lock_holder` | `lock_busy` 时必填：acquire 失败时 stderr 中的 holder 信息；其他状态为 `null` |
 | `feature_number` / `phase` | 需求编号；本次阶段，值为 `E2E test development` 或 `E2E test smoking` |
 | `locators` | 本阶段涉及业务场景的 locator 清单：业务场景、表达式 |
-| `pending_pm` | 待 PM 判定项：`kind`（`spec-gap` 场景规格缺失或含糊、`failure` 用例无法通过修正自身解决）、文件、spec 引用、观察到的现象、已采取的动作 |
+| `pending_pm` | 待 PM 确认项：`kind`（`spec-gap` 场景规格缺失或含糊、`failure` 用例无法通过修正自身解决）、文件、spec 引用、观察到的现象、已采取的动作 |
 | `duration_s` | 实测总耗时，整数秒；开始与返回前各执行 `date +%s` 相减，不估算 |
 | `reason` | 失败原因及所需操作；完成时为 `null` |
 | `commit_sha` | 完成时必填；失败时不返回 |
