@@ -476,3 +476,19 @@ def test_retired_pending_child_can_finish_without_new_dispatch(run_feature, pare
     assert saved["child_runs"][0]["result"] == "pass"
     assert saved["child_runs"][0]["duration_s"] == 15
     assert index.read_bytes() == index_before
+
+
+def test_retired_test_writer_dispatch_is_rejected_without_writing(run_feature):
+    """test-writer 已下线：--agent 不接受，不写记录；历史记录仍可读。"""
+    runner, path, index = run_feature
+    before = path.read_bytes(), index.read_bytes()
+    reply = runner.invoke(main, ["feature", "run", "start", "1", "--agent", "test-writer", "--task", "编写用例"])
+    assert reply.exit_code == 4, reply.output
+    assert (path.read_bytes(), index.read_bytes()) == before
+    # 历史 test-writer 记录仍能读取与展示
+    data = load_yaml(path)
+    data["subagent_runs"] = [{"id": 1, "agent": "test-writer", "task": "历史用例编写",
+                              "dispatched_at": "2026-11-01T00:00:00Z", "result": "pass", "duration_s": 60}]
+    dump_yaml(path, data)
+    shown = runner.invoke(main, ["feature", "show", "1", "--format", "json"])
+    assert shown.exit_code == 0 and "test-writer" in shown.output

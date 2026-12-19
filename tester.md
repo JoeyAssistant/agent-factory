@@ -235,7 +235,6 @@ tester 不写报告。实际结果、验收结果与证据回填到主仓 Featur
 └── specs/
     └── spec-001/
         ├── spec.md                  # 第 1–3 章由 PM 编写；第 3 章实际结果、验收结果、证据三列由 tester 回填
-        ├── e2e.md                   # E2E 执行说明
         ├── screenshots/             # 设计截图
         └── evidence/                # tester 保存的截图、录屏、日志
 ```

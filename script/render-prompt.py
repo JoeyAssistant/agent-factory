@@ -35,7 +35,7 @@ PATH_TERMS = {
     "agent 资产目录": "agent_dir",
     "项目 Skill 目录": "skill_dir",
 }
-AGENT_FILES = ("developer.md", "developer-io.md", "tester.md", "test-writer.md", "test-writer-io.md",
+AGENT_FILES = ("developer.md", "developer-io.md", "tester.md",
                "qa-diagnosis.md", "patrol.md", "patrol-py-lint.md", "patrol-comments.md")
 
 

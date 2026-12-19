@@ -47,7 +47,9 @@ class WorktreeInfo(BaseModel):
         description="基线分支（创建时的 --base 值）；历史记录可能缺失")
 
 
-FeatureSubagent = Literal["developer", "tester", "test-writer"]
+FeatureSubagent = Literal["developer", "tester"]
+# 已下线角色：不能新增调度记录（CLI --agent 不接受），历史记录仍可读取与补全
+RetiredSubagent = Literal["poc", "qa", "qa-design-review", "test-writer"]
 SubagentResult = Literal["complete", "pass", "fail", "lock_busy", "interrupted"]
 QaCheckResult = Literal["pass", "fail", "lock_busy", "interrupted"]
 QaMode = Literal["acceptance"]
@@ -103,7 +105,7 @@ class QaCheckRun(TimedRun):
 class SubagentRun(TimedRun):
     """一条归属于 feature 的 subagent 调度记录。"""
     # 已下线角色仅保留历史文件读取兼容，不属于新调度的角色或模式。
-    agent: Union[FeatureSubagent, Literal["poc", "qa", "qa-design-review"]]
+    agent: Union[FeatureSubagent, RetiredSubagent]
     qa_mode: Optional[Union[QaMode, Literal["e2e-design-review"]]] = Field(None,
         description="正式 tester 验收标记；兼容已下线设计评审的历史记录")
     basis_digest: Optional[str] = Field(None, pattern=r"^[0-9a-f]{64}$",

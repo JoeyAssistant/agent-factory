@@ -12,7 +12,7 @@
 #   3. 部署 7 个角色文件到 .pi/agents/，写入时 tools 行（如有）替换为 Pi 工具集
 #   4. 按 pi-agent 目标渲染 agent-pm.md（§5.2.1 整节取 pi-agent-subagent-dispatch.md，路径术语替换为实际路径），写入 .pi/agents/agent-pm.md；
 #      .pi/APPEND_SYSTEM.md 软链到该渲染产物（重跑本脚本即更新）
-#   5. 复制 design-reference.md + agent-architecture.drawio + browser-reference.md + spec-template.md + e2e-template.md + test-writer-io.md + developer-io.md 到 .pi/agents/
+#   5. 复制 glossary.md + development.md + design-reference.md + agent-architecture.drawio + browser-reference.md + spec-design.md + spec-template.md + developer-io.md 到 .pi/agents/
 #   6. agent-factory.yaml 仅在缺失时生成；已存在则不覆盖
 #   7. 检查 agent-factory CLI 可用性
 #
@@ -66,7 +66,7 @@ ln -sfn agents/agent-pm.md .pi/APPEND_SYSTEM.md
 echo "==> .pi/APPEND_SYSTEM.md -> $(readlink .pi/APPEND_SYSTEM.md)（pi 宿主渲染产物）"
 
 # 5. 设计参考资产（io 模板已由 --agents 渲染，这里只复制无术语的参考资产）
-cp "$SCRIPT_DIR/glossary.md" "$SCRIPT_DIR/development.md" "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" "$SCRIPT_DIR/spec-template.md" "$SCRIPT_DIR/spec-design.md" "$SCRIPT_DIR/e2e-template.md" .pi/agents/
+cp "$SCRIPT_DIR/glossary.md" "$SCRIPT_DIR/development.md" "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" "$SCRIPT_DIR/spec-template.md" "$SCRIPT_DIR/spec-design.md" .pi/agents/
 
 # 6. 拓扑配置（仅在缺失时生成；已有配置归用户所有，不覆盖）
 YAML_FILE=.pi/agents/agent-factory.yaml
@@ -101,9 +101,9 @@ fi
 
 echo ""
 echo "部署完成："
-echo "  .pi/agents/{developer,test-writer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents"
+echo "  .pi/agents/{developer,tester,qa-diagnosis,patrol,patrol-py-lint,patrol-comments}.md   subagents"
 echo "  .pi/agents/agent-pm.md   PM system prompt（pi 宿主渲染产物）；.pi/APPEND_SYSTEM.md 软链到它"
-echo "  .pi/agents/{design-reference.md,agent-architecture.drawio,browser-reference.md,spec-template.md,e2e-template.md,test-writer-io.md,developer-io.md}   PM 设计参考与浏览器手册、场景规格与 E2E 执行说明模板、test-writer 输入输出、developer 输入输出"
+echo "  .pi/agents/{glossary.md,development.md,design-reference.md,agent-architecture.drawio,browser-reference.md,spec-design.md,spec-template.md,developer-io.md}   术语表、部署规范、PM 设计参考、浏览器手册、spec 流程与模板、developer 输入输出"
 echo "  .features/ .issues/ .lints/   状态目录（feature worktree 位于 .features/<NNN>-<slug>/worktree）"
 echo ""
 echo "启动 PM："

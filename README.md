@@ -203,7 +203,7 @@ agent-factory feature set <id> spec --file scenes.yaml   # yaml: [{id: spec-001,
 agent-factory feature show <id>                          # 渲染场景表与各 spec.md 链接
 ```
 
-每个场景正文在 `specs/spec-00N/spec.md`，按 `spec-template.md` 三章编写；前端场景另由 test-writer 编写 E2E 用例与同目录 `e2e.md`。tester 验收后直接在 `spec.md` 第 3 章回填实际结果、验收结果与证据（Markdown 链接指向同目录 `evidence/`），不生成单独报告。完整规则见 `tester.md` §6 / §7。
+每个场景正文在 `specs/spec-00N/spec.md`，按 `spec-template.md` 三章编写。tester 验收后直接在 `spec.md` 第 3 章回填实际结果、验收结果与证据（Markdown 链接指向同目录 `evidence/`），不生成单独报告。完整规则见 `tester.md` §6 / §7。
 
 ### 交互模式：讨论需求
 
@@ -247,7 +247,6 @@ project-root/
       specs/
         spec-001/
           spec.md            ← 本需求场景 spec；第 3 章由 tester 回填验收结果
-          e2e.md             ← E2E 执行说明（前端场景）
           screenshots/       ← 用户确认的设计截图（需要时）
           evidence/          ← 验收证据：截图、录屏、日志
       workflow-issues/        ← 工作流优化项，一项一文件（字段复用 ISSUE.yaml）

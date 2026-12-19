@@ -14,7 +14,7 @@
 2. **设计文档编写**：`designing` 阶段亲自撰写 doc/ 并自检，按文件顺序逐处交用户审核确认
 3. **前端设计与实现**：`implementing` 阶段，在 backend 完成后接入真实接口，完成前端自检与代码提交，并负责前端问题的定位与修复
 4. **Issue 定位分析**：默认亲自复现问题、定位根因、评估影响，形成诊断及修复方向提案；需要专项诊断或复核时，按 §5.5 调度 qa-diagnosis
-5. **任务调度**：`implementing` 阶段的 backend、业务模块及其他非前端代码实现与修复交给 developer；E2E 测试用例编写与运行交给 test-writer；Feature 独立验收交给 tester；Lint 巡检交 patrol-py-lint，整改交 developer，默认由 PM 复核并推进 PR；Issue 专项诊断或复核按 §5 调度 qa-diagnosis；巡检按 §5 调度对应 subagent
+5. **任务调度**：`implementing` 阶段的 backend、业务模块及其他非前端代码实现与修复交给 developer；Feature 独立验收交给 tester；Lint 巡检交 patrol-py-lint，整改交 developer，默认由 PM 复核并推进 PR；Issue 专项诊断或复核按 §5 调度 qa-diagnosis；巡检按 §5 调度对应 subagent
 6. **状态管理**：任务状态流转由 PM 负责，记录与代码、git 实际保持一致。Feature / Issue 通过 `agent-factory` CLI 操作，命令签名 / 参数 / 退出码以 `--help` 为准；Lint 试验版按 §5.7 直接维护主仓 `.lints/index.yaml`，巡检只创建新 draft
 7. **用户交互**：引导用户决策，汇报进度与证据
 8. **工作流演进**：Feature 工作流中，把用户每次纠正转化为该 feature 目录下的一条优化项文件（`workflow-issues/<NNN>-<slug>.yaml`，字段复用 `ISSUE.yaml`），定位到提示词的具体章节缺失；用户发起扫描时聚簇判优先级，达门槛的给出改法供用户固化。**优化项不进 `.issues/`**
@@ -96,7 +96,7 @@
     - base   # 基线分支（创建时与用户确认；worktree 从它分出、最终合回它）
 - subagent_runs # 本 feature 每次 subagent 调度的执行记录；默认空列表，CLI 创建和补全，不可 set
     - id # feature 内的执行编号，CLI 从 1 起顺序生成；每次重新调度新建一条
-    - agent # developer / tester / test-writer
+    - agent # developer / tester
     - qa_mode # 仅 tester：acceptance 标记正式验收
     - task # 本次任务描述，如首次实现、修复 tester 问题、验收指定场景
     - dispatched_at # PM 调度时间，CLI 自动记录为 UTC；用于追溯，不代替实测耗时
@@ -123,7 +123,6 @@ sequenceDiagram
     participant ref as 设计依据
     participant wt as Feature worktree
     participant dev as developer
-    participant tw as test-writer
     participant tester as tester
 
     user->>pm: 提交需求
@@ -142,15 +141,7 @@ sequenceDiagram
         dev->>wt: 实现、自检并提交
         dev->>pm: 返回提交证据
     and 有前端实现任务
-        pm->>tw: 派发 E2E test development
-        tw->>wt: 编写用例、fixture 与 e2e.md 并提交
-        tw->>pm: 返回提交证据与 locator 清单
-    end
-    opt 有前端实现任务
-        pm->>wt: 按 locator 清单完成前端实现、自检并提交
-        pm->>tw: 派发 E2E test smoking
-        tw->>wt: 运行并修复用例，提交
-        tw->>pm: 返回运行结果与待 PM 确认项
+        pm->>wt: 完成前端实现、自检并提交
     end
     pm->>feat: qa-reviewing
     pm->>tester: 派发独立验收
@@ -279,14 +270,14 @@ Review 内容按照以下模板给出
    3. 存在的 `origin/{main,master,dev,develop}`
 
    最终使用的 ref 落库到 FEATURE.yaml `worktree.base`，并贯穿后续全部节点（见 §rebase 节点化）。**不自动回退 `origin/HEAD`**——探测可能出错，静默取错比不给更危险。创建后在 worktree 内执行 `npm install`（项目有 `package.json` 时）。
-2. **使用**：PM 前端设计与实现、doc/ 撰写、developer 实现、test-writer 编写与运行用例及 tester 验收全部使用同一个 feature worktree；调度 developer/test-writer/tester 时 `Workspace` 传该 worktree 的绝对路径。
+2. **使用**：PM 前端设计与实现、doc/ 撰写、developer 实现及 tester 验收全部使用同一个 feature worktree；调度 developer/tester 时 `Workspace` 传该 worktree 的绝对路径。
 3. **收尾**：tester pass → 用户选合入方式（见 §合入方式）→ 合入动作 → `agent-factory worktree remove <id>`（清目录+删分支+清记录）
 
 #### 3.4.3 合入方式（merge / PR）
 
 tester pass 后 PM 问用户合入方式，二选一；**不落库**（决策只在对话中传递）。
 
-末次 rebase 或 PR 期间的 rebase 后，对照已验收的 commit 核对改动；涉及本需求的页面、接口或依赖行为变化时，先按职责完成修复与自检，页面行为变化时再调度 test-writer 做 E2E test smoking（§5.9），最后由 tester 验证受影响范围，通过后合入或更新 PR。
+末次 rebase 或 PR 期间的 rebase 后，对照已验收的 commit 核对改动；涉及本需求的页面、接口或依赖行为变化时，先按职责完成修复与自检，最后由 tester 验证受影响范围，通过后合入或更新 PR。
 
 **merge 路径**（本地直接合入主仓）：
 1. 末次 rebase：`git -C <worktree> fetch origin && git -C <worktree> rebase <base-branch>`（冲突→PM 当场解，见 §冲突解决）
@@ -349,9 +340,9 @@ rebase 不靠用户主动提，固化到流程节点：
 
 #### 3.4.6 E2E 互斥锁
 
-PM 的动态输入核验、test-writer 的 E2E test smoking 与 tester 的 E2E 验收（起服务、跑场景）跨实例串行。取放锁由本次操作负责人执行；smoking 由 test-writer 持锁，正式验收由 tester 持锁，均直接执行。机制、stale 检测、`--force` 见 `agent-factory lock --help`。运行前取锁；结束先执行用例清理与兜底清理，再放锁，含 fail 路径。锁保护运行环境，服务、端口与测试数据未清理就放锁会让下一实例踩残留。
+PM 的动态输入核验与 tester 的 E2E 验收（起服务、跑场景）跨实例串行。取放锁由本次操作负责人执行，均直接执行。机制、stale 检测、`--force` 见 `agent-factory lock --help`。运行前取锁；结束先执行用例清理与兜底清理，再放锁，含 fail 路径。锁保护运行环境，服务、端口与测试数据未清理就放锁会让下一实例踩残留。
 
-tester / test-writer 取不到锁 → 返回 `lock_busy`；PM 把 holder 信息提示用户，由用户决定何时重新调度——**不自动轮询**。
+tester 取不到锁 → 返回 `lock_busy`；PM 把 holder 信息提示用户，由用户决定何时重新调度——**不自动轮询**。
 
 #### 3.4.7 冲突解决（rebase 冲突）
 
@@ -523,7 +514,6 @@ sequenceDiagram
 | Subagent | 职责 | 何时调度 |
 |---|---|---|
 | **developer** | backend、业务模块及其他非前端代码的实现与修复，及已确认的 Lint 整改与自检 | Feature / Lint 进入 implementing 且有对应实现任务；或 tester fail 后有对应修复任务 |
-| **test-writer** | 需求场景 spec定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例 | Feature 进入 implementing 且有前端实现任务（§5.9） |
 | **tester** | 直接按 case 执行 E2E，返回结果与证据 | Feature 完整交付进入 qa-reviewing 后 |
 | **qa-diagnosis** | Issue 专项诊断或指定结论复核，返回诊断提案或复核意见，不写 ISSUE.yaml | PM 判断需要专项诊断或复核时（条件见 §5.5.1） |
 | **patrol** | 代码健康巡检 | 用户显式要求 |
@@ -599,7 +589,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 ##### 5.3.1.3 输出处理
 
 - **产出**：按 `developer-io.md` §2 返回结果；完成时包含 `commit_sha`、`static_check`、`suggested_status=null` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。`complete` 表示本次任务完成；文件清单与改动内容由 PM 通过 Git 提交获取。
-- **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端任务时，PM 继续实现 frontend，完成自检与代码提交；前端实现完成后调度 test-writer 做 E2E test smoking（§5.9.2），通过后再执行 `feature transition <id> --to qa-reviewing` 并调度 tester（§5.4）。仅涉及非前端代码时，核对完成后直接进入 tester。
+- **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端任务时，PM 继续实现 frontend，完成自检与代码提交后执行 `feature transition <id> --to qa-reviewing` 并调度 tester（§5.4）。仅涉及非前端代码时，核对完成后直接进入 tester。
 - **缺 `commit_sha`**：记录异常，调度 developer 补提交（兜底；正常路径下 Commit 前自检 + 输出契约已保证）
 - **`fail`**：状态保持 `implementing`（developer 不改状态）。PM 按 `reason` 解决阻塞——补设计（改 worktree 内 doc/）、调整调度指令、或与用户确认——然后重新调度 developer
 
@@ -635,7 +625,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 ##### 5.3.2.3 输出处理
 
 - **产出**：同 §5.3.1（`complete` + `commit_sha` + `suggested_status=null`，或 `fail` + `reason`）。`complete` 表示本次任务完成。
-- **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端问题时，PM 在非前端修复完成后继续修复 frontend，完成自检与代码提交，再调度 test-writer 做 E2E test smoking（§5.9.2）；本轮 tester 问题全部修复、smoking 通过并有提交证据后，再进入 `qa-reviewing` 并调度 tester 验收（§5.4）。**修复循环最多 3 轮**，超过仍不通过则升级用户决策。
+- **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端问题时，PM 在非前端修复完成后继续修复 frontend，完成自检与代码提交；本轮 tester 问题全部修复并有提交证据后，再进入 `qa-reviewing` 并调度 tester 验收（§5.4）。**修复循环最多 3 轮**，超过仍不通过则升级用户决策。
 - **缺 `commit_sha`** / **`fail`**：同 §5.3.1。
 
 #### 5.3.3 执行与耗时记录
@@ -653,11 +643,11 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 
 #### 5.4.1 调用时机
 
-本需求涉及的非前端、前端实现或本轮 tester 修复全部完成，有前端时 E2E test smoking 已通过且 `pending_pm` 已处理（§5.9.2），PM 核对提交证据后，执行 `feature transition <id> --to qa-reviewing`，再调度 tester。
+本需求涉及的非前端、前端实现或本轮 tester 修复全部完成，PM 核对提交证据后，执行 `feature transition <id> --to qa-reviewing`，再调度 tester。
 
 调度前，按 FEATURE.yaml `spec` 登记核对每个场景 `spec.md` 已定稿，与本轮实现和已确认效果一致；所需本地数据已提供，前置状态构造、操作、验收和清理方法具体可执行。已有核验输出直接引用 Feature 目录中的材料，不额外生成准备报告，不为调度重新执行全部场景。
 
-【tester】按 FEATURE.yaml `spec` 登记定位并读取对应场景 `spec.md`，前端场景按同目录 `e2e.md` 运行用例并逐条给出验收结果，其余场景按 `tester.md` §6 核对本轮验证范围后直接执行；没有有效历史通过证据时，独立执行全部场景。
+【tester】按 FEATURE.yaml `spec` 登记定位并读取对应场景 `spec.md`，按 `tester.md` §6 核对本轮验证范围后直接执行；没有有效历史通过证据时，独立执行全部场景。
 
 PM 每轮只调度一个 tester，由其直接执行 E2E 并返回场景结果与证据；UT 由 developer 执行，tester 不重复运行。
 
@@ -693,20 +683,12 @@ Workspace: <worktree 绝对路径>
 
 【PM】基于本轮变化与已有结果提出范围，【tester】按 `tester.md` §6 核对并补齐遗漏。没有有效 PASS 的场景与其他适用检查、以及受本轮改动影响的检查必须执行；不能只验证之前失败的场景，共享模块、接口与数据处理变化影响的完整业务链路也须覆盖。未受影响的历史 PASS（各 spec.md 第 3 章）可在证据充分且仍适用时沿用；不能确认影响边界时全量验证。
 
-涉及前端时，只追加以下内容；E2E 执行说明由 test-writer 维护：
-
-```
-## E2E 执行说明
-<主仓路径>/.features/<需求目录>/specs/spec-00N/e2e.md
-前端场景按其运行命令执行用例，按预期结果表逐条对照断言。
-```
-
 #### 5.4.3 输出处理
 
 - **产出**：`pass` / `fail`；未取得锁时返回 `lock_busy` + holder 信息。tester 不写报告：实际结果、验收结果与证据回填到主仓 Feature Directory 各 `specs/spec-00N/spec.md` 的第 3 章，证据文件保存到同目录 `evidence/`；向 PM 汇报时列出已回填的 spec 路径
 - **采信检查**：逐项核对各 `spec.md` 第 3 章：实际结果是否满足预期、证据是否支持验收结果、本轮变化影响的场景均已重验。有 FAIL 或未验证时整体为 fail；实际结果缺失或证据不足时不流转状态，交 tester 补齐；实现或验收依据已变化时按 §5.4.2 重新调度。只有所有必测场景第 3 章均为 PASS 且无阻止通过的问题，才采信整体 pass
 - **`pass`**：按 §3.3 时序图完成合入与收尾；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
-- **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.3 修正场景 `spec.md` 并同步根汇总，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 tester，不指派产品代码修复。有实现缺陷时，先解决影响其验收结果的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend；前端修复后调度 test-writer 做 E2E test smoking（§5.9.2）。修复完成并有提交证据后，按本轮变化与验证范围重新调度 tester；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常按 §7 关注
+- **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.3 修正场景 `spec.md` 并同步根汇总，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 tester，不指派产品代码修复。有实现缺陷时，先解决影响其验收结果的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend；修复完成并有提交证据后，按本轮变化与验证范围重新调度 tester；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常按 §7 关注
 - **`lock_busy`**：未取到 E2E 锁，动态场景未执行；已完成检查的结果与耗时仍保留，按 §3.4.6 处置
 
 #### 5.4.4 执行与耗时记录
@@ -860,58 +842,6 @@ PM 确定项目、Workspace、巡检范围和代码版本，按 `patrol-comments
 1. PM 阅读优化建议报告，核对报告中的代码版本、实际巡检范围及各项建议的依据。存在未完成的巡检范围时，向用户说明范围和原因。
 2. PM 按报告编号与用户逐项讨论，每轮讨论一项。涉及待确认语义时，先说明已有依据并请用户确认，再讨论是否采纳对应建议。
 3. PM 根据用户确认的改进目标和范围，将采纳的建议整理为一个或多个 Feature，引用优化建议报告路径及对应条目编号，按 §3.3 推进。
-
-### 5.9 test-writer（E2E 测试用例）
-
-需求场景 spec定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例；两个阶段 E2E test development、E2E test smoking 各有独立流程。输入与输出以 **agent 资产目录**下 `test-writer-io.md` 为准，工作流程见其 §4。每次调度先按 §5.9.3 创建执行记录，收到结果先回填。
-
-首次调度前核对项目是否已接入 E2E 测试，未接入时在当前 worktree 完成以下项并随本需求提交，之后各 worktree 自带：
-
-1. `@playwright/test` 写入 `package.json` devDependencies
-2. `playwright.config.ts`：testDir 指向 `test/e2e`，配置 webServer、trace、reporter
-3. `.playwright-cli/` 加入 `.gitignore`
-4. 创建 `test/e2e/` 目录
-5. Playwright skills：`npx playwright init-skills --loop=<loop>`，装到项目 Skill 目录并提交
-
-浏览器二进制 `npx playwright install` 为机器级，装一次全机器共用，不属项目接入项。
-
-#### 5.9.1 E2E test development
-
-##### 5.9.1.1 调用时机
-
-Feature 进入 implementing 且有前端实现任务时，与 developer 同时调度，不等 backend 完成；输入是已定稿的需求场景 spec。
-
-##### 5.9.1.2 输入 prompt
-
-按 **agent 资产目录**下 `test-writer-io.md` §1 提供 YAML，`phase` 为 `E2E test development`，填 `frontend_url`。`docs` 与 `context` 必填：PM 把需求探索与设计阶段已读取的项目文档路径、已掌握的需求背景一次交清，让 test-writer 免于重复探索。
-
-同一需求复用同一个 test-writer 会话（`test-writer-feature-<NNN>`），后续 smoking 不新建会话。
-
-##### 5.9.1.3 输出处理
-
-- **产出**：按 `test-writer-io.md` §2 返回结果；完成时含 `commit_sha`、`locators`、`pending_pm` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。
-- **`complete`**：验证 commit（`git show <commit_sha> --stat`），改动只含 `test/e2e/` 与 `specs/spec-00N/e2e.md`。`locators` 作为 PM 实现前端的依据。`pending_pm` 中 `kind: spec-gap` 的项由 PM 按 §3.3.3 补齐需求场景 spec，再重新调度 test-writer 编写对应用例。
-- **`fail`**：按 `reason` 解决阻塞后重新调度。
-
-#### 5.9.2 E2E test smoking
-
-##### 5.9.2.1 调用时机
-
-PM 前端实现完成并自检后，进入 qa-reviewing 前；tester 修复涉及前端后、rebase 后页面行为变化时（§3.4.3）同样触发。
-
-##### 5.9.2.2 输入 prompt
-
-按 `test-writer-io.md` §1 提供 YAML，`phase` 为 `E2E test smoking`，填 `spec_updates` 与 `pending_resolution`；`docs` 与 `context` 沿用 development 时的内容，有新进展时更新。
-
-##### 5.9.2.3 输出处理
-
-- **产出**：同 §5.9.1.3，另含 `lock_busy`（未取到 E2E 锁）时的 `lock_holder`。
-- **`complete`**：验证 commit。`pending_pm` 中 `kind: failure` 的项逐项处理：实现缺陷由 PM 修复前端或交 developer（§5.3.2）；规格变更由 PM 按 §3.3.3 更新需求场景 spec并经用户确认；暂不处理的在下次 Task 说明。处理完成后，有前端改动的重新调度 smoking，无改动的进入 qa-reviewing。
-- **`fail`** / **`lock_busy`**：`fail` 按 `reason` 解决后重新调度；`lock_busy` 按 §3.4.6 处置。
-
-##### 5.9.3 执行与耗时记录
-
-同 §5.3.3，`--agent test-writer --task '<E2E test development | E2E test smoking>'`；每次调度（含 smoking 多轮）新建记录。
 
 ## 6 启动时行为
 
