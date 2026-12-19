@@ -855,3 +855,13 @@ def test_feature_list_json_has_headline_and_summary(tmp_path, monkeypatch):
     f.write_text(f.read_text() + "summary: '一句话总结'\n", encoding="utf-8")
     rows = json.loads(CliRunner().invoke(main, ["feature", "list", "--format", "json"]).output)
     assert rows[0]["headline"] == "一句话总结" and rows[0]["summary"] == "一句话总结"
+
+
+def test_feature_list_newest_first(tmp_path, monkeypatch):
+    """index 里按创建顺序写入，输出按 id 倒序（id 递增分配，倒序即最新在前）。"""
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft", 2: "draft", 3: "draft"})
+    out = CliRunner().invoke(main, ["feature", "list"]).output
+    assert out.index("原话3") < out.index("原话2") < out.index("原话1")
+    rows = json.loads(CliRunner().invoke(main, ["feature", "list", "--format", "json"]).output)
+    assert [r["id"] for r in rows] == [3, 2, 1]

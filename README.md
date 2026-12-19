@@ -192,7 +192,7 @@ agent-factory feature list --status qa-reviewing --priority P1
 agent-factory feature show <id>             # 单条详情
 ```
 
-标题列取 `summary`，没有则取 `user_input` 首行；JSON 格式（`--format json`）保留两者及目录名 `title`。
+按创建时间倒序，最新的在前；标题列取 `summary`，没有则取 `user_input` 首行。JSON 格式（`--format json`）保留两者及目录名 `title`。
 
 ### 场景登记与验收结果
 

@@ -486,3 +486,14 @@ def test_issue_list_shows_linked_feature_with_status(tmp_path, monkeypatch):
     f.write_text(f.read_text() + "summary: '转走的'\nresult:\n  type: converted_to_feature\n  feature_id: 1\n", encoding="utf-8")
     out = CliRunner().invoke(main, ["issue", "list"]).output
     assert "#1 implementing" in out and "转走的" in out
+
+
+def test_issue_list_newest_first(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup_issue(tmp_path)
+    idx = tmp_path / ".issues" / "index.yaml"
+    idx.write_text(idx.read_text() + "  - {id: 2, title: '002-newer', status: open, priority: P2}\n")
+    d = tmp_path / ".issues" / "002-newer"; d.mkdir()
+    (d / "ISSUE.yaml").write_text("id: 2\ntitle: '002-newer'\nuser_input: '更新的事'\n", encoding="utf-8")
+    out = CliRunner().invoke(main, ["issue", "list"]).output
+    assert out.index("更新的事") < out.index("登录点击提交白屏")

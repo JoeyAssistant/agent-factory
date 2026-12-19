@@ -271,7 +271,7 @@ def show(issue_id: int, fmt: str, with_analysis: bool) -> None:
               help="包括 closed；默认隐藏")
 @click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
 def list_issues(status: str | None, show_all: bool, fmt: str) -> None:
-    """List issues（默认只列未关闭）."""
+    """List issues（默认只列未关闭，最新创建的在前）."""
     idx_path = Path(".issues") / "index.yaml"
     if not idx_path.exists():
         click.echo("No issues found.")
@@ -279,6 +279,7 @@ def list_issues(status: str | None, show_all: bool, fmt: str) -> None:
 
     items = IssueIndex.model_validate(load_yaml(idx_path)).issues
     total = len(items)
+    items.sort(key=lambda i: i.id, reverse=True)  # id 递增分配，倒序即最新在前
     if status:
         items = [i for i in items if i.status.value == status]
     elif not show_all:
