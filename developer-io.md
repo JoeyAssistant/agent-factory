@@ -32,7 +32,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 
 - `Workspace` 是本次任务的代码工作区；Feature 和 Lint 均使用 PM 指定的 worktree。代码与设计文档使用该工作区中的文件，读写路径使用绝对路径，Git 命令使用 `git -C <Workspace>` 或先切换到该工作区。
 - `Feature Directory` 是【PM】指定的主仓需求目录，Feature 的 worktree 位于其内的 `worktree/`（即 `Workspace`）。规格、报告与代码在同一目录下；从 `Feature Directory` 读 `specs/spec-00N/spec.md` 的场景目标和验收设计，【tester】报告及证据也以该目录为准，按 developer.md §1.2 只读使用。
-- Lint 从 `Lint File` 读取 plan 和 scan_id，对应扫描位于该主仓任务目录同级的 `scans/<scan_id>/`；按 §1.4 使用，不要求 SPEC.md。
+- Lint 从 `Lint File` 读取 plan 和 scan_id，对应扫描位于该主仓任务目录同级的 `scans/<scan_id>/`；按 §1.4 使用。
 
 ### 1.2 常规开发输入
 
@@ -47,14 +47,14 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 【tester】修复任务在公共输入之外明确以下内容：
 
 - 本次修复的问题编号。
-- 主仓 `QA-REPORT.md` 的绝对路径。
+- 回填了验收结果的各 `specs/<id>/spec.md` 绝对路径。
 - 已有的复现证据、定位结果与本地数据位置，如有则提供。
 
-报告路径通过以下输入提供：
+路径通过以下输入提供：
 
 ```text
-## tester Report
-<主仓路径>/.features/<NNN>-<name>/QA-REPORT.md
+## tester 验收结果
+<主仓路径>/.features/<NNN>-<name>/specs/<id>/spec.md 第 3 章
 ```
 
 ### 1.4 Lint 整改输入

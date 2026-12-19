@@ -57,7 +57,7 @@ PM 每轮使用以下输入，已有材料直接引用原路径：
 ## Task
 按最新 SPEC 独立验收 feature #<NNN>: <title> 中指定的执行场景。
 执行场景：<本次需要验收的 SPEC 编号>
-读取 Feature Directory 的 SPEC.md 汇总表，按链接找到指定执行场景的 specs/spec-00N/spec.md，按其中的前置条件、操作和预期结果独立执行。
+读取 Feature Directory 中 FEATURE.yaml 的 spec 登记，按 id 找到指定执行场景的 specs/<id>/spec.md，按其中的前置条件、操作和预期结果独立执行。
 场景章节缺失、操作或预期结果不明确时，交 PM 完善；tester 不自行猜测或修改预期。
 将实际结果、验收结果与证据回填到各 spec.md 第 3 章，证据文件保存到同目录 evidence/。
 
@@ -166,7 +166,7 @@ Workspace: <worktree 绝对路径>
 
 **你的执行步骤**（细节见 §4、§5、§6、§7）：
 
-1. 读取主仓 `SPEC.md` 汇总及相关场景 `spec.md`；执行 `git -C <Workspace> rev-parse HEAD`，确认返回的 commit SHA 与 PM 指定的验收 commit SHA 一致
+1. 读取主仓 FEATURE.yaml `spec` 登记及相关场景 `spec.md`；执行 `git -C <Workspace> rev-parse HEAD`，确认返回的 commit SHA 与 PM 指定的验收 commit SHA 一致
 2. 按 §4 选用项目验证方法；遇到场景章节缺失或操作、预期结果不明确时返回 PM，不自行补造预期
 3. 按 §5 取锁、按 §6.2 执行 E2E；按 §7 回填各场景 spec.md 第 3 章
 4. 在 pass / fail / 异常路径中完成清理并释放本轮取得的锁；核对工作区 commit SHA 与本次开始时一致，规格与验收设计文件未变化。发生变化时返回 PM，不将本次证据用于变化后的版本的验收或验收设计
@@ -231,8 +231,7 @@ tester 不写报告。实际结果、验收结果与证据回填到主仓 Featur
 
 ```text
 .features/<需求目录>/
-├── FEATURE.yaml
-├── specs.md
+├── FEATURE.yaml                   # spec 字段登记全部场景
 └── specs/
     └── spec-001/
         ├── spec.md                  # 第 1–3 章由 PM 编写；第 3 章实际结果、验收结果、证据三列由 tester 回填

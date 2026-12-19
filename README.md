@@ -178,22 +178,20 @@ playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
 
 `<CDP_PORT>`、`<profile>` 按公共手册确定。attach 后在同一 CLI 会话核验身份，再创建业务测试页；常规操作用原生命令，多步骤流程与断言用同会话 `run-code`，确有必要才使用独立 SDK / runner。证据及时写到本轮目录，退出时清理本轮页面并 detach。具体规则与示例见公共手册 §0 / §1 / §2。
 
-部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.5.4 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
+部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.3 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
 
 独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
 
-### tester 验收报告
+### 场景登记与验收结果
 
-在主仓执行以下命令；完整验收与报告要求见 `tester.md` §6 / §7：
+场景登记在主仓 `.features/<需求目录>/FEATURE.yaml` 的 `spec` 字段，整列表写入：
 
 ```bash
-# 验收开始时记录场景汇总及各 spec.md 的依据摘要
-agent-factory feature report basis <id>
-# 按需生成 HTML 并校验本地证据链接
-agent-factory feature report render <id>
+agent-factory feature set <id> spec --file scenes.yaml   # yaml: [{id: spec-001, name: <场景名称>, module: <涉及模块>}]
+agent-factory feature show <id>                          # 渲染场景表与各 spec.md 链接
 ```
 
-主仓 `.features/<需求目录>/specs.md` 只列场景汇总，详情链接到 `specs/spec-00N/spec.md`；每个场景文件按 `spec-template.md` 三章编写，前端场景另由 test-writer 编写 E2E 用例与同目录 `e2e.md`。tester 在 `specs/spec-00N/round-<N>/result.md` 记录结果，同轮 `evidence/` 保存实际截图、录屏、响应与日志。`QA-REPORT.md` 按「验收结论 → 场景验收结果 → 其他检查」组织，只汇总结论和文件链接；沿用结果引用原轮文件并注明理由。
+每个场景正文在 `specs/spec-00N/spec.md`，按 `spec-template.md` 三章编写；前端场景另由 test-writer 编写 E2E 用例与同目录 `e2e.md`。tester 验收后直接在 `spec.md` 第 3 章回填实际结果、验收结果与证据（Markdown 链接指向同目录 `evidence/`），不生成单独报告。完整规则见 `tester.md` §6 / §7。
 
 ### 交互模式：讨论需求
 
@@ -202,7 +200,7 @@ agent-factory feature report render <id>
 PM:   [先阅读相关文档，再创建 feature #NNN，引导讨论背景、价值、范围]
 PM:   [涉及前端时，在 feature worktree 的真实项目前端展示可操作效果，逐步确认]
 用户: 确认范围
-PM:   [逐场景确认 spec.md 中的规格与验收设计，更新 SPEC.md 汇总，自己写 doc/ 并自检]
+PM:   [逐场景确认 spec.md 中的规格与验收设计，登记 FEATURE.yaml spec，自己写 doc/ 并自检]
 用户: [review git diff]
 PM:   [调度 developer 完成本需求涉及的非前端任务]
 PM:   [非前端完成后，完成前端与真实接口联动、测试、自检并提交]
@@ -233,16 +231,13 @@ project-root/
   .features/
     index.yaml
     <id>/
-      FEATURE.yaml
-      SPEC.md                ← 场景汇总及详情链接
+      FEATURE.yaml           ← spec 字段登记全部场景
       specs/
-        SPEC-001/
-          spec.md            ← 本场景规格及 E2E 设计
+        spec-001/
+          spec.md            ← 本场景规格；第 3 章由 tester 回填验收结果
+          e2e.md             ← E2E 执行说明（前端场景）
           screenshots/       ← 用户确认的设计截图（需要时）
-          round-<N>/
-            result.md
-            evidence/
-      QA-REPORT.md
+          evidence/          ← 验收证据：截图、录屏、日志
       workflow-issues/        ← 工作流优化项，一项一文件（字段复用 ISSUE.yaml）
         <NNN>-<slug>.yaml
   .issues/

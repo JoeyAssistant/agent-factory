@@ -8,7 +8,6 @@ import pytest
 
 from agent_factory.cli import main
 from agent_factory.cli.common import dump_yaml, load_yaml
-from agent_factory.schema.tests.case_samples import write_case
 
 
 @pytest.fixture
@@ -19,22 +18,17 @@ def feature_project(tmp_path, monkeypatch):
     path = directory / "FEATURE.yaml"
     dump_yaml(path, {
         "id": 1, "title": "001-example", "user_input": "保存后能够再次查看",
-        "spec": {"records": {"functions": [
-            {"id": "SPEC-001", "description": "保存后重新打开仍可查看记录"},
-        ]}},
-        "e2e_test_cases": [{
-            "id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "保存并重新查看",
-            "precondition": "独立空记录库", "inputs": {"name": "sample"},
-            "steps": ["保存记录", "重新打开并查询"],
-            "observations": [{"check": "查询结果", "expect": "包含新保存的记录"}],
-            "cleanup": ["删除本轮创建的记录"],
-        }],
+        "spec": [{"id": "spec-001", "name": "保存并重新查看", "module": "records"}],
     })
     index = directory.parent / "index.yaml"
     dump_yaml(index, {"features": [{
         "id": 1, "title": "001-example", "status": "designing", "priority": "P2",
     }]})
-    write_case(directory)
+    scene = directory / "specs" / "spec-001" / "spec.md"
+    scene.parent.mkdir(parents=True)
+    scene.write_text("# spec-001：保存并重新查看\n\n## 1 场景\n\n<一句话>\n\n## 2 用户输入\n\n<输入>\n\n"
+                     "## 3 预期结果\n\n| 预期结果 | 实际结果 | 验收结果 | 证据 |\n|---|---|---|---|\n|  |  |  |  |\n",
+                     encoding="utf-8")
     return CliRunner(), path, index
 
 
@@ -108,25 +102,6 @@ def test_pending_historical_result_can_be_recorded_after_basis_changed(feature_p
                                     "--result", "pass", "--duration-s", "45"])
     assert response.exit_code == 0, response.output
     assert load_yaml(path)["subagent_runs"][0]["duration_s"] == 45
-
-
-@pytest.mark.parametrize("missing", ["spec-id", "case", "steps", "judgement", "cleanup"])
-def test_design_validation_still_blocks_incomplete_feature(feature_project, missing):
-    runner, path, index = feature_project
-    data = load_yaml(path)
-    case = path.parent / "e2e-cases" / "SPEC-001" / "case.md"
-    if missing == "spec-id":
-        data["spec"]["records"]["functions"][0].pop("id")
-    elif missing == "case":
-        case.unlink()
-    else:
-        heading = {"steps": "2 操作步骤", "judgement": "3 预期结果与判定", "cleanup": "4 清理"}[missing]
-        case.write_text(case.read_text().replace(f"## {heading}", ""))
-    dump_yaml(path, data)
-    before = path.read_bytes(), index.read_bytes()
-    response = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert response.exit_code == 1, response.output
-    assert (path.read_bytes(), index.read_bytes()) == before
 
 
 def test_deployment_preserves_project_roles_and_config(tmp_path):

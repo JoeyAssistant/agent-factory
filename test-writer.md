@@ -13,7 +13,7 @@ description: Writes Playwright E2E tests by business scenario after the scene sp
 |---|---|
 | E2E test development | 场景规格定稿后，按规格编写 E2E 测试用例与 E2E 执行说明的阶段 |
 | E2E test smoking | 前端实现完成后，运行 E2E 测试用例并修正用例自身的错误，使用例可正常执行、正确反映场景规格的阶段；本阶段对象是用例，不负责产品是否满足规格 |
-| 需求规格 | 一个需求的规格整体，包含本需求的多个场景规格；由根 `specs.md` 汇总表与各场景规格组成 |
+| 需求规格 | 一个需求的规格整体，包含本需求的多个场景规格；由 FEATURE.yaml `spec` 登记与各场景规格组成 |
 | fixture | Playwright Test 中为用例提供前置状态（页面、登录态、数据）并负责清理的机制 |
 | locator | Playwright 中定位页面元素的表达式，用例通过它找到要操作或断言的元素 |
 | 场景规格 | 单个场景的规格与验收设计，文件为 `specs/spec-00N/spec.md` |

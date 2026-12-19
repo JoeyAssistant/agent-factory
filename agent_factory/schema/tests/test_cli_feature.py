@@ -1,7 +1,6 @@
 # agent_factory/schema/tests/test_cli_feature.py
 import json
 import pytest
-from agent_factory.schema.tests.case_samples import write_case
 import yaml
 from pathlib import Path
 from click.testing import CliRunner
@@ -212,125 +211,76 @@ def test_feature_set_background_whole(tmp_path, monkeypatch):
     assert feat["background"]["benefit"] == "收益内容"
 
 
-def test_feature_set_spec_module_upsert(tmp_path, monkeypatch):
+def test_feature_set_spec_whole_list(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
 
-    spec_file = tmp_path / "example_module.yaml"
-    spec_file.write_text(yaml.safe_dump({
-        "functions": [{"id": "SPEC-001", "description": "录入数据"}, {"id": "SPEC-002", "description": "查询数据"}],
-    }))
-
+    spec_file = tmp_path / "scenes.yaml"
+    spec_file.write_text(yaml.safe_dump([
+        {"id": "spec-001", "name": "创建任务", "module": "tasks"},
+        {"id": "spec-002", "name": "删除任务", "module": "tasks"},
+    ], allow_unicode=True))
     runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "spec.example_module", "--file", str(spec_file),
-    ])
+    result = runner.invoke(main, ["feature", "set", "1", "spec", "--file", str(spec_file)])
     assert result.exit_code == 0, result.output
-
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert "example_module" in feat["spec"]
-    assert feat["spec"]["example_module"]["functions"] == [{"id": "SPEC-001", "description": "录入数据"}, {"id": "SPEC-002", "description": "查询数据"}]
-
-    # Upsert: write again with different content
-    spec_file2 = tmp_path / "example_module2.yaml"
-    spec_file2.write_text(yaml.safe_dump({
-        "functions": [{"id": "SPEC-001", "description": "仅录入"}],
-    }))
-    result = runner.invoke(main, [
-        "feature", "set", "1", "spec.example_module", "--file", str(spec_file2),
-    ])
-    assert result.exit_code == 0, result.output
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["spec"]["example_module"]["functions"] == [{"id": "SPEC-001", "description": "仅录入"}]
+    data = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
+    assert data["spec"] == [
+        {"id": "spec-001", "name": "创建任务", "module": "tasks"},
+        {"id": "spec-002", "name": "删除任务", "module": "tasks"},
+    ]
 
 
-def test_feature_set_spec_module_remove(tmp_path, monkeypatch):
+def test_feature_set_spec_replaces_whole_list(tmp_path, monkeypatch):
+    """整列表替换：第二次写入不含的场景被移除。"""
     monkeypatch.chdir(tmp_path)
     _setup_feature_with_spec(tmp_path)
 
+    spec_file = tmp_path / "scenes.yaml"
+    spec_file.write_text(yaml.safe_dump([{"id": "spec-002", "name": "查询任务", "module": "tasks"}], allow_unicode=True))
     runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "spec.example_module", "--remove",
-    ])
+    result = runner.invoke(main, ["feature", "set", "1", "spec", "--file", str(spec_file)])
     assert result.exit_code == 0, result.output
+    data = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
+    assert [scene["id"] for scene in data["spec"]] == ["spec-002"]
 
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert "example_module" not in feat["spec"]
 
-
-def test_feature_set_spec_module_remove_nonexistent(tmp_path, monkeypatch):
+@pytest.mark.parametrize("bad", [
+    [{"id": "SPEC-001", "name": "x", "module": "m"}],          # 编号格式
+    [{"id": "spec-001", "name": "", "module": "m"}],           # name 空
+    [{"id": "spec-001", "name": "x", "module": "m", "path": "p"}],  # 多余字段
+    [{"id": "spec-001", "name": "x", "module": "m"}, {"id": "spec-001", "name": "y", "module": "m"}],  # 重复
+])
+def test_feature_set_spec_rejects_invalid_without_write(tmp_path, monkeypatch, bad):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
+    before = (tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml").read_bytes()
 
+    spec_file = tmp_path / "scenes.yaml"
+    spec_file.write_text(yaml.safe_dump(bad, allow_unicode=True))
     runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "spec.nonexistent", "--remove",
-    ])
-    assert result.exit_code == 2  # NotFound
+    result = runner.invoke(main, ["feature", "set", "1", "spec", "--file", str(spec_file)])
+    assert result.exit_code == 1, result.output
+    assert (tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml").read_bytes() == before
 
 
-def test_feature_set_e2e_test_cases(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _setup_feature_with_spec(tmp_path)
-
-    tc_file = tmp_path / "cases.yaml"
-    tc_file.write_text(yaml.safe_dump([
-        {"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "用例1", "precondition": "空", "inputs": {"record_name": "示例记录"}, "steps": ["新增记录"], "observations": [{"check": "结果", "expect": "新增成功"}], "cleanup": ["rm -f /tmp/qa-1.json"]},
-        {"id": "E2E-002", "spec_refs": ["SPEC-001"], "name": "用例2", "precondition": "有数据", "inputs": {}, "steps": ["查询"], "observations": [{"check": "结果", "expect": "返回列表"}], "cleanup": ["停止 backend 服务"]},
-    ]))
-
-    runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "e2e_test_cases", "--file", str(tc_file),
-    ])
-    assert result.exit_code == 0, result.output
-
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert len(feat["e2e_test_cases"]) == 2
-    assert feat["e2e_test_cases"][0]["name"] == "用例1"
-    assert feat["e2e_test_cases"][0]["cleanup"] == ["rm -f /tmp/qa-1.json"]
-
-
-def test_feature_set_e2e_test_cases_requires_cleanup(tmp_path, monkeypatch):
-    """每条 E2E 用例必须声明非空 cleanup，否则拒绝写入。"""
+def test_feature_set_spec_requires_file(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
-
-    tc_file = tmp_path / "cases.yaml"
-    tc_file.write_text(yaml.safe_dump([
-        {"name": "用例1", "precondition": "空", "steps": ["执行"], "observations": [{"check": "x", "expect": "y"}]},
-    ]))
-
     runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "e2e_test_cases", "--file", str(tc_file),
-    ])
+    result = runner.invoke(main, ["feature", "set", "1", "spec"])
+    assert result.exit_code == 4
+    assert "--file" in result.output
+
+
+def test_feature_set_spec_rejects_non_list(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup_feature(tmp_path)
+    spec_file = tmp_path / "scenes.yaml"
+    spec_file.write_text(yaml.safe_dump({"spec-001": {"name": "x", "module": "m"}}))
+    runner = CliRunner()
+    result = runner.invoke(main, ["feature", "set", "1", "spec", "--file", str(spec_file)])
     assert result.exit_code == 1
-    assert "cleanup 为空" in result.output
-
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert "e2e_test_cases" not in feat or feat["e2e_test_cases"] == []
-
-
-def test_feature_set_e2e_test_cases_accepts_na_cleanup(tmp_path, monkeypatch):
-    """不需要/不涉及清理时，cleanup 允许显式写 "N/A"。"""
-    monkeypatch.chdir(tmp_path)
-    _setup_feature_with_spec(tmp_path)
-
-    tc_file = tmp_path / "cases.yaml"
-    tc_file.write_text(yaml.safe_dump([
-        {"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "只读查询", "precondition": "服务已启动", "steps": ["GET /health"],
-         "observations": [{"check": "status", "expect": "200"}], "cleanup": "N/A"},
-    ]))
-
-    runner = CliRunner()
-    result = runner.invoke(main, [
-        "feature", "set", "1", "e2e_test_cases", "--file", str(tc_file),
-    ])
-    assert result.exit_code == 0, result.output
-
-    feat = load_yaml(tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml")
-    assert feat["e2e_test_cases"][0]["cleanup"] == "N/A"
+    assert "列表" in result.output
 
 
 def test_feature_set_invalid_field(tmp_path, monkeypatch):
@@ -414,8 +364,8 @@ def test_feature_set_deploy_requires_file(tmp_path, monkeypatch):
     assert "--file" in result.output
 
 
-def test_feature_set_spec_field_level_rejected(tmp_path, monkeypatch):
-    """Field-level spec paths like spec.example_module.functions are NOT supported."""
+def test_feature_set_spec_subpath_rejected(tmp_path, monkeypatch):
+    """spec 只支持整列表写入；spec.<id> 之类的子路径不合法。"""
     monkeypatch.chdir(tmp_path)
     _setup_feature(tmp_path)
 
@@ -423,9 +373,10 @@ def test_feature_set_spec_field_level_rejected(tmp_path, monkeypatch):
     f = tmp_path / "x.yaml"
     f.write_text("x")
     result = runner.invoke(main, [
-        "feature", "set", "1", "spec.example_module.functions", "--file", str(f),
+        "feature", "set", "1", "spec.spec-001", "--file", str(f),
     ])
     assert result.exit_code == 4
+    assert "deploy" in result.output  # 落到 _invalid_field 的合法形式提示
 
 
 def test_feature_set_unknown_feature(tmp_path, monkeypatch):
@@ -462,15 +413,27 @@ def _setup_feature(tmp_path):
     )
 
 
+def _write_scene(tmp_path, scene_id: str, name: str = "场景") -> Path:
+    """在 specs/<id>/spec.md 写一份按模板三章的最小 spec，返回路径。"""
+    d = tmp_path / ".features" / "001-test-feature" / "specs" / scene_id
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / "spec.md"
+    p.write_text(
+        f"# {scene_id}：{name}\n\n## 1 场景\n\n<一句话>\n\n## 2 用户输入\n\n<输入>\n\n"
+        "## 3 预期结果\n\n| 预期结果 | 实际结果 | 验收结果 | 证据 |\n|---|---|---|---|\n|  |  |  |  |\n",
+        encoding="utf-8",
+    )
+    return p
+
+
 def _setup_feature_with_spec(tmp_path):
-    """Helper: create feature with spec.example_module already present."""
+    """Helper: 登记一个场景并写好对应 spec.md。"""
     _setup_feature(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["spec"] = {
-        "example_module": {"functions": [{"id": "SPEC-001", "description": "录入"}]}
-    }
+    data["spec"] = [{"id": "spec-001", "name": "录入数据", "module": "example_module"}]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
+    _write_scene(tmp_path, "spec-001", "录入数据")
 
 
 def test_feature_show_markdown_default(tmp_path, monkeypatch):
@@ -498,8 +461,8 @@ def test_feature_show_renders_summary(tmp_path, monkeypatch):
     assert "**Summary**: 解决现有功能缺失的问题，新增示例功能" in result.output
 
 
-def test_feature_show_renders_new_structure(tmp_path, monkeypatch):
-    """Verify markdown show renders background, spec, e2e_test_cases."""
+def test_feature_show_renders_scene_table(tmp_path, monkeypatch):
+    """markdown show 渲染 background 与场景登记表。"""
     monkeypatch.chdir(tmp_path)
     _setup_feature_with_full_data(tmp_path)
 
@@ -508,11 +471,16 @@ def test_feature_show_renders_new_structure(tmp_path, monkeypatch):
     assert result.exit_code == 0
     assert "## Background" in result.output
     assert "痛点" in result.output
-    assert "收益" in result.output
-    assert "## Spec — example_module" in result.output
-    assert "## E2E Test Cases" in result.output
-    assert "t1" in result.output
-    assert "observations" in result.output
+    assert "## 场景登记" in result.output
+    assert "| spec-001 | 录入数据 | example_module | [spec.md](specs/spec-001/spec.md) |" in result.output
+
+
+def test_feature_show_without_spec_omits_scene_table(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup_feature(tmp_path)
+    result = CliRunner().invoke(main, ["feature", "show", "1"])
+    assert result.exit_code == 0
+    assert "场景登记" not in result.output
 
 
 def test_feature_show_yaml_format(tmp_path, monkeypatch):
@@ -630,57 +598,52 @@ def test_feature_transition_requires_exploring_before_designing(tmp_path, monkey
     assert idx["features"][0]["status"] == "designing"
 
 
-def test_feature_transition_designing_to_approved_requires_spec_and_case(tmp_path, monkeypatch):
-    """每条新规格有同编号 case.md 才能进入 approved。"""
-    monkeypatch.chdir(tmp_path)
-    _setup_feature_with_background(tmp_path)
-    # Transition to designing first
+def _to_designing(tmp_path):
+    monkey = pytest.MonkeyPatch()
+    monkey.chdir(tmp_path)
     runner = CliRunner()
     runner.invoke(main, ["feature", "transition", "1", "--to", "exploring"])
     runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
-
-    # Try transition to approved without spec → fail
-    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert result.exit_code == 1  # missing spec
-
-    # Add spec module only (no e2e_test_cases)
-    spec_file = tmp_path / "m.yaml"
-    spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
-    runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
-
-    # 仅有规格不能进入 approved；YAML 用例不替代 Markdown 用例。
-    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert result.exit_code == 1, result.output
-    assert "case.md" in result.output
-    write_case(tmp_path / ".features" / "001-test-feature")
-    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert result.exit_code == 0, result.output
-    assert "designing → approved" in result.output
+    return runner, monkey
 
 
-def test_feature_transition_designing_to_approved_requires_cleanup(tmp_path, monkeypatch):
-    """case.md 必须有清理步骤或明确写不适用。"""
-    monkeypatch.chdir(tmp_path)
+def test_feature_transition_to_approved_requires_spec_dir_and_registry(tmp_path):
+    """designing → approved：specs/ 下有 spec.md 且 FEATURE.yaml spec 已登记，两者一一对应。"""
     _setup_feature_with_background(tmp_path)
-    runner = CliRunner()
-    runner.invoke(main, ["feature", "transition", "1", "--to", "exploring"])
-    runner.invoke(main, ["feature", "transition", "1", "--to", "designing"])
+    runner, monkey = _to_designing(tmp_path)
+    try:
+        # 两者都没有 → fail，两条提示都给
+        result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
+        assert result.exit_code == 1, result.output
+        assert "specs/ 下没有 spec.md" in result.output
+        assert "FEATURE.yaml spec 为空" in result.output
 
-    spec_file = tmp_path / "m.yaml"
-    spec_file.write_text(yaml.safe_dump({"functions": [{"id": "SPEC-001", "description": "录入"}]}))
-    runner.invoke(main, ["feature", "set", "1", "spec.example_module", "--file", str(spec_file)])
+        # 只有目录，没登记 → fail
+        _write_scene(tmp_path, "spec-001")
+        result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
+        assert result.exit_code == 1, result.output
+        assert "未登记" in result.output and "spec-001" in result.output
 
-    case = write_case(tmp_path / ".features" / "001-test-feature")
-    case.write_text(case.read_text().split("## 4 清理")[0] + "## 4 清理\n")
+        # 登记了但目录不存在 → fail
+        _set_spec(tmp_path, [{"id": "spec-002", "name": "x", "module": "m"}])
+        result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
+        assert result.exit_code == 1, result.output
+        assert "缺失" in result.output and "spec-002" in result.output
 
-    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert result.exit_code == 1
-    assert "清理" in result.output
+        # 一一对应 → pass
+        _set_spec(tmp_path, [{"id": "spec-001", "name": "x", "module": "m"}])
+        result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
+        assert result.exit_code == 0, result.output
+        assert "designing → approved" in result.output
+    finally:
+        monkey.undo()
 
-    case.write_text(case.read_text() + "\n不适用\n")
 
-    result = runner.invoke(main, ["feature", "transition", "1", "--to", "approved"])
-    assert result.exit_code == 0, result.output
+def _set_spec(tmp_path, scenes):
+    f = tmp_path / "scenes.yaml"
+    f.write_text(yaml.safe_dump(scenes, allow_unicode=True))
+    r = CliRunner().invoke(main, ["feature", "set", "1", "spec", "--file", str(f)])
+    assert r.exit_code == 0, r.output
 
 
 def test_feature_transition_approved_to_implementing_no_check(tmp_path, monkeypatch):
@@ -797,24 +760,18 @@ def _setup_feature_with_background(tmp_path):
 
 def _setup_feature_approved(tmp_path):
     """Create feature at approved status (skip validations for approved→implementing test)."""
-    _setup_feature_with_spec_and_cases(tmp_path)
+    _setup_feature_with_spec(tmp_path)
     idx_file = tmp_path / ".features" / "index.yaml"
     idx_file.write_text(
         "features:\n  - id: 1\n    title: '001-test-feature'\n    status: approved\n    priority: P2\n"
     )
 
 
-def _setup_feature_with_spec_and_cases(tmp_path):
-    """Create feature with spec + e2e_test_cases filled."""
+def _setup_feature_with_full_data(tmp_path):
+    """Create feature with background + spec for show test."""
     _setup_feature_with_background(tmp_path)
     feat_file = tmp_path / ".features" / "001-test-feature" / "FEATURE.yaml"
     data = load_yaml(feat_file)
-    data["spec"] = {"example_module": {"functions": [{"id": "SPEC-001", "description": "录入"}]}}
-    data["e2e_test_cases"] = [{"id": "E2E-001", "spec_refs": ["SPEC-001"], "name": "t1", "precondition": "p", "inputs": {}, "steps": ["s"], "observations": [{"check": "obs", "expect": "e"}], "cleanup": ["rm -f /tmp/qa-t1"]}]
+    data["spec"] = [{"id": "spec-001", "name": "录入数据", "module": "example_module"}]
+    data["deploy"] = ["上线后执行 python3 script/migrate.py"]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
-
-
-def _setup_feature_with_full_data(tmp_path):
-    """Create feature with background + spec + e2e_test_cases for show test."""
-    _setup_feature_with_spec_and_cases(tmp_path)
-

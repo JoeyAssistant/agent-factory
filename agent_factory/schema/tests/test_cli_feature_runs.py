@@ -18,7 +18,7 @@ def run_feature(tmp_path, monkeypatch):
     # 存量文件：没有 subagent_runs，保留一条既有规格。
     dump_yaml(path, {
         "id": 1, "title": "001-example", "user_input": "既有需求",
-        "spec": {"example": {"functions": ["既有功能"]}},
+        "spec": [{"id": "spec-001", "name": "既有功能", "module": "example"}],
     })
     index = directory.parent / "index.yaml"
     dump_yaml(index, {"features": [{
@@ -55,7 +55,7 @@ def test_start_on_legacy_feature_preserves_spec_and_index(run_feature):
     assert before <= stamp <= after
     data = load_yaml(path)
     assert len(data["subagent_runs"]) == 1
-    assert data["spec"] == {"example": {"functions": ["既有功能"]}}
+    assert data["spec"] == [{"id": "spec-001", "name": "既有功能", "module": "example"}]
     assert index.read_bytes() == index_before
 
 

@@ -32,7 +32,7 @@ class Background(BaseModel):
 class SceneSpec(BaseModel):
     """场景登记；正文在 specs/<id>/spec.md，由 PM 按 spec-template.md 编写。"""
     model_config = ConfigDict(extra="forbid")
-    id: str = Field(..., pattern=r"^spec-[0-9]{3,}$", description="场景编号，与 specs/<id>/ 目录名一致")
+    id: str = Field(..., pattern=r"^spec-(?:[0-9]{3}|[1-9][0-9]{3,})$", description="场景编号（spec-001 起，无前导零），与 specs/<id>/ 目录名一致")
     name: str = Field(..., min_length=1, description="场景名称")
     module: str = Field(..., min_length=1, description="涉及模块")
 
