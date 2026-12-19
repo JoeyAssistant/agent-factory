@@ -15,7 +15,8 @@ import yaml
 from pydantic import ValidationError
 
 from agent_factory.cli.common import (
-    dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
+    dump_yaml, find_feature_dir, format_error, headline, load_yaml, next_feature_id, pad,
+    truncate_display,
 )
 from agent_factory.cli.worktree import WORKTREE_SUBDIR
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
@@ -533,8 +534,56 @@ def _render_subagent_runs(feature: Feature) -> list[str]:
     return lines
 
 
-def _summary_for(title: str) -> str | None:
-    """从 FEATURE.yaml 读取 summary（index 不维护 summary，避免双写）。"""
+@feature_group.command("list")
+@click.option("--status", type=click.Choice([s.value for s in FeatureStatus]), help="Filter by status")
+@click.option("--priority", type=click.Choice([p.value for p in Priority]), help="Filter by priority")
+@click.option("--all", "show_all", is_flag=True,
+              help="包括 done / cancelled；默认隐藏")
+@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+def list_features(status: str | None, priority: str | None, show_all: bool, fmt: str) -> None:
+    """List features（默认只列未完成）."""
+    idx_path = Path(".features") / "index.yaml"
+    if not idx_path.exists():
+        click.echo("No features found.")
+        return
+
+    items = FeatureIndex.model_validate(load_yaml(idx_path)).features
+    total = len(items)
+    if status:
+        items = [i for i in items if i.status.value == status]
+    elif not show_all:
+        items = [i for i in items if i.status not in (FeatureStatus.DONE, FeatureStatus.CANCELLED)]
+    if priority:
+        items = [i for i in items if i.priority.value == priority]
+
+    headlines = {item.id: _headline_for(item.title) for item in items}
+    summaries = {item.id: _summary_for(item.title) for item in items}
+
+    if fmt == "json":
+        rows = []
+        for item in items:
+            row = item.model_dump(mode="json")
+            row["headline"] = headlines[item.id]
+            if summaries[item.id]:
+                row["summary"] = summaries[item.id]
+            rows.append(row)
+        click.echo(json.dumps(rows, ensure_ascii=False, indent=2))
+        return
+
+    if not items:
+        if total:
+            click.echo(f"No {'active' if not status and not show_all else 'matching'} features ({total} hidden; use --all).")
+        else:
+            click.echo("No features found.")
+        return
+    click.echo(f"{pad('ID', 5)}{pad('STATUS', 14)}{pad('PRI', 4)}TITLE")
+    for item in items:
+        click.echo(f"{pad(str(item.id), 5)}{pad(item.status.value, 14)}{pad(item.priority.value, 4)}{truncate_display(headlines[item.id], 72)}")
+    if not status and not show_all and total > len(items):
+        click.echo(f"({total - len(items)} done/cancelled hidden; use --all)")
+
+
+def _feature_data(title: str) -> dict | None:
     path = Path(".features") / title / "FEATURE.yaml"
     if not path.exists():
         return None
@@ -542,44 +591,18 @@ def _summary_for(title: str) -> str | None:
         data = load_yaml(path)
     except (OSError, yaml.YAMLError):
         return None
-    if not isinstance(data, dict):
-        return None
-    value = data.get("summary")
-    return value if isinstance(value, str) else None
+    return data if isinstance(data, dict) else None
 
 
-@feature_group.command("list")
-@click.option("--status", type=click.Choice([s.value for s in FeatureStatus]), help="Filter by status")
-@click.option("--priority", type=click.Choice([p.value for p in Priority]), help="Filter by priority")
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
-def list_features(status: str | None, priority: str | None, fmt: str) -> None:
-    """List features."""
-    idx_path = Path(".features") / "index.yaml"
-    if not idx_path.exists():
-        click.echo("No features found.")
-        return
+def _headline_for(title: str) -> str:
+    """列表标题：FEATURE.yaml 的 summary，否则 user_input 首行，否则目录名。"""
+    data = _feature_data(title)
+    return headline((data or {}).get("summary"), (data or {}).get("user_input"), title)
 
-    idx = FeatureIndex.model_validate(load_yaml(idx_path))
-    items = idx.features
-    if status:
-        items = [i for i in items if i.status.value == status]
-    if priority:
-        items = [i for i in items if i.priority.value == priority]
 
-    summaries = {item.id: _summary_for(item.title) for item in items}
-
-    if fmt == "json":
-        rows = []
-        for item in items:
-            row = item.model_dump(mode="json")
-            row["summary"] = summaries[item.id]
-            rows.append(row)
-        click.echo(json.dumps(rows, ensure_ascii=False, indent=2))
-    else:
-        click.echo(f"{'ID':<5} {'STATUS':<15} {'PRIORITY':<10} {'TITLE':<45} SUMMARY")
-        for item in items:
-            summary = summaries[item.id] or "-"
-            click.echo(f"{item.id:<5} {item.status.value:<15} {item.priority.value:<10} {item.title:<45} {summary}")
+def _summary_for(title: str) -> str | None:
+    data = _feature_data(title) or {}
+    return data.get("summary") if isinstance(data.get("summary"), str) else None
 
 
 # State machine: allowed transitions. Any non-terminal state may go to cancelled (PM §3.2).

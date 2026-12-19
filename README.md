@@ -182,6 +182,18 @@ playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
 
 独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
 
+### 查看进度
+
+```bash
+agent-factory feature list                  # 未完成的 feature：ID / 状态 / 优先级 / 标题
+agent-factory issue list                    # 未关闭的 issue，含关联 feature 与其状态
+agent-factory feature list --all            # 含 done / cancelled（issue 为 closed）
+agent-factory feature list --status qa-reviewing --priority P1
+agent-factory feature show <id>             # 单条详情
+```
+
+标题列取 `summary`，没有则取 `user_input` 首行；JSON 格式（`--format json`）保留两者及目录名 `title`。
+
 ### 场景登记与验收结果
 
 场景登记在主仓 `.features/<需求目录>/FEATURE.yaml` 的 `spec` 字段，整列表写入：

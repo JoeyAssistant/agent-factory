@@ -208,7 +208,7 @@ def test_issue_list_no_type_filter(tmp_path, monkeypatch):
     runner = CliRunner()
     result = runner.invoke(main, ["issue", "list"])
     assert result.exit_code == 0
-    assert "001-test-issue" in result.output
+    assert "登录点击提交白屏" in result.output  # 标题列显示 summary（无则 user_input 首行），目录名不进表格
 
 
 def test_issue_open_to_in_progress_requires_scenario_impact(tmp_path, monkeypatch):
@@ -455,3 +455,34 @@ def test_issue_set_quick_fix_keeps_legacy_fix_plan_string(tmp_path, monkeypatch)
     assert issue["fix_plan"]["permanent_fix"] == "旧版修复方向"
     assert issue["fix_plan"]["quick_fix"] == "先降级"
     assert "repro_steps" not in issue
+
+
+# === list：默认隐藏 closed、FEATURE 列 ===
+
+def test_issue_list_hides_closed_by_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup_issue(tmp_path)
+    idx = tmp_path / ".issues" / "index.yaml"
+    idx.write_text(idx.read_text() + "  - {id: 2, title: '002-closed', status: closed, priority: P2}\n")
+    d = tmp_path / ".issues" / "002-closed"
+    d.mkdir()
+    (d / "ISSUE.yaml").write_text("id: 2\ntitle: '002-closed'\nuser_input: '已关闭的问题'\n", encoding="utf-8")
+    out = CliRunner().invoke(main, ["issue", "list"]).output
+    assert "登录点击提交白屏" in out and "已关闭的问题" not in out
+    assert "1 closed hidden; use --all" in out
+    out = CliRunner().invoke(main, ["issue", "list", "--all"]).output
+    assert "已关闭的问题" in out and "hidden" not in out
+
+
+def test_issue_list_shows_linked_feature_with_status(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _setup_issue(tmp_path)
+    feat = tmp_path / ".features" / "001-f"
+    feat.mkdir(parents=True)
+    (feat / "FEATURE.yaml").write_text("id: 1\ntitle: '001-f'\nuser_input: 'x'\n", encoding="utf-8")
+    (tmp_path / ".features" / "index.yaml").write_text(
+        "features:\n  - {id: 1, title: '001-f', status: implementing, priority: P2}\n")
+    f = tmp_path / ".issues" / "001-test-issue" / "ISSUE.yaml"
+    f.write_text(f.read_text() + "summary: '转走的'\nresult:\n  type: converted_to_feature\n  feature_id: 1\n", encoding="utf-8")
+    out = CliRunner().invoke(main, ["issue", "list"]).output
+    assert "#1 implementing" in out and "转走的" in out

@@ -1,6 +1,7 @@
 """Shared utilities for CLI commands."""
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 from enum import Enum
 from typing import Any, Optional
@@ -100,3 +101,40 @@ def next_issue_id() -> int:
     if not idx.issues:
         return 1
     return max(item.id for item in idx.issues) + 1
+
+
+# ---------- 终端表格显示（中文等宽对齐，零依赖） ----------
+
+def display_width(text: str) -> int:
+    """终端显示宽度：东亚全角/宽字符算 2 列，其余算 1。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
+
+
+def pad(text: str, width: int) -> str:
+    """按显示宽度右侧补空格到 width 列。"""
+    return text + " " * max(0, width - display_width(text))
+
+
+def truncate_display(text: str, width: int) -> str:
+    """按显示宽度截断；超宽时截到 width-1 列并补省略号。"""
+    if display_width(text) <= width:
+        return text
+    out, used = [], 0
+    for ch in text:
+        w = 2 if unicodedata.east_asian_width(ch) in "WF" else 1
+        if used + w > width - 1:
+            break
+        out.append(ch)
+        used += w
+    return "".join(out) + "…"
+
+
+def headline(summary: str | None, user_input: str | None, fallback: str) -> str:
+    """列表标题：summary 优先；否则取 user_input 首行；都没有用 fallback（目录名）。"""
+    if summary and summary.strip():
+        return summary.strip()
+    if user_input:
+        first = next((line.strip() for line in user_input.splitlines() if line.strip()), "")
+        if first:
+            return first
+    return fallback

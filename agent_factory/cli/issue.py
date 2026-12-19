@@ -12,7 +12,10 @@ from pydantic import ValidationError
 
 from agent_factory.cli.common import (
     dump_yaml, find_issue_dir, format_error, load_yaml, next_feature_id,
+    headline,
     next_issue_id,
+    pad,
+    truncate_display,
 )
 from agent_factory.schema import (
     ClosedResult, ConvertedResult, Feature, FeatureIndex,
@@ -264,48 +267,64 @@ def show(issue_id: int, fmt: str, with_analysis: bool) -> None:
 @issue_group.command("list")
 @click.option("--status", type=click.Choice([s.value for s in IssueStatus]),
               help="Filter by status")
+@click.option("--all", "show_all", is_flag=True,
+              help="包括 closed；默认隐藏")
 @click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
-def list_issues(status: str | None, fmt: str) -> None:
-    """List issues."""
+def list_issues(status: str | None, show_all: bool, fmt: str) -> None:
+    """List issues（默认只列未关闭）."""
     idx_path = Path(".issues") / "index.yaml"
     if not idx_path.exists():
         click.echo("No issues found.")
         return
 
-    idx = IssueIndex.model_validate(load_yaml(idx_path))
-    items = idx.issues
+    items = IssueIndex.model_validate(load_yaml(idx_path)).issues
+    total = len(items)
     if status:
         items = [i for i in items if i.status.value == status]
+    elif not show_all:
+        items = [i for i in items if i.status is not IssueStatus.CLOSED]
 
     feature_status = _feature_status_map()
 
-    def _issue_brief(item: IssueIndexItem) -> tuple[str | None, int | None, str | None]:
-        """Return (summary, feature_id, feature_status) read from ISSUE.yaml."""
+    def _issue_brief(item: IssueIndexItem) -> tuple[str, str | None, int | None, str | None]:
+        """Return (headline, summary, feature_id, feature_status) read from ISSUE.yaml."""
         try:
             issue = Issue.model_validate(load_yaml(Path(".issues") / item.title / "ISSUE.yaml"))
         except Exception:
-            return None, None, None
+            return item.title, None, None, None
         if isinstance(issue.result, ConvertedResult):
-            return issue.summary, issue.result.feature_id, feature_status.get(issue.result.feature_id)
-        return issue.summary, None, None
+            return (headline(issue.summary, issue.user_input, item.title), issue.summary,
+                    issue.result.feature_id, feature_status.get(issue.result.feature_id))
+        return headline(issue.summary, issue.user_input, item.title), issue.summary, None, None
 
     if fmt == "json":
         rows = []
         for item in items:
             row = item.model_dump(mode="json")
-            summary, fid, fstatus = _issue_brief(item)
-            row["summary"] = summary
+            h, summary, fid, fstatus = _issue_brief(item)
+            row["headline"] = h
+            if summary:
+                row["summary"] = summary
             if fid is not None:
                 row["feature_id"] = fid
                 row["feature_status"] = fstatus
             rows.append(row)
         click.echo(json.dumps(rows, ensure_ascii=False, indent=2))
-    else:
-        click.echo(f"{'ID':<5} {'STATUS':<12} {'PRIORITY':<10} {'FEATURE':<20} {'TITLE':<40} SUMMARY")
-        for item in items:
-            summary, fid, fstatus = _issue_brief(item)
-            ref = f"#{fid}({fstatus})" if fid is not None and fstatus else (f"#{fid}" if fid is not None else "-")
-            click.echo(f"{item.id:<5} {item.status.value:<12} {item.priority.value:<10} {ref:<20} {item.title:<40} {summary or '-'}")
+        return
+
+    if not items:
+        if total:
+            click.echo(f"No {'open' if not status and not show_all else 'matching'} issues ({total} hidden; use --all).")
+        else:
+            click.echo("No issues found.")
+        return
+    click.echo(f"{pad('ID', 5)}{pad('STATUS', 12)}{pad('PRI', 4)}{pad('FEATURE', 16)}TITLE")
+    for item in items:
+        h, _, fid, fstatus = _issue_brief(item)
+        ref = f"#{fid} {fstatus}" if fid is not None and fstatus else (f"#{fid}" if fid is not None else "-")
+        click.echo(f"{pad(str(item.id), 5)}{pad(item.status.value, 12)}{pad(item.priority.value, 4)}{pad(ref, 16)}{truncate_display(h, 60)}")
+    if not status and not show_all and total > len(items):
+        click.echo(f"({total - len(items)} closed hidden; use --all)")
 
 
 # Issue state machine: open → in_progress → closed

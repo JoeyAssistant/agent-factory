@@ -775,3 +775,83 @@ def _setup_feature_with_full_data(tmp_path):
     data["spec"] = [{"id": "spec-001", "name": "录入数据", "module": "example_module"}]
     data["deploy"] = ["上线后执行 python3 script/migrate.py"]
     feat_file.write_text(yaml.safe_dump(data, allow_unicode=True))
+
+
+# === list：默认过滤、--all、标题回退与截断 ===
+
+def _list_setup(tmp_path, statuses: dict[int, str]):
+    """按 {id: status} 写多个 feature 的 FEATURE.yaml 与 index。"""
+    rows = []
+    for fid, st in statuses.items():
+        d = tmp_path / ".features" / f"{fid:03d}-f{fid}"
+        d.mkdir(parents=True)
+        (d / "FEATURE.yaml").write_text(
+            f"id: {fid}\ntitle: '{fid:03d}-f{fid}'\nuser_input: '原话{fid}'\n", encoding="utf-8")
+        rows.append(f"  - {{id: {fid}, title: '{fid:03d}-f{fid}', status: {st}, priority: P2}}")
+    (tmp_path / ".features").mkdir(exist_ok=True)
+    (tmp_path / ".features" / "index.yaml").write_text("features:\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+
+def test_feature_list_hides_done_and_cancelled_by_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft", 2: "done", 3: "cancelled", 4: "implementing"})
+    out = CliRunner().invoke(main, ["feature", "list"]).output
+    assert "原话1" in out and "原话4" in out
+    assert "原话2" not in out and "原话3" not in out
+    assert "2 done/cancelled hidden; use --all" in out
+
+
+def test_feature_list_all_shows_everything_without_hint(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft", 2: "done"})
+    out = CliRunner().invoke(main, ["feature", "list", "--all"]).output
+    assert "原话1" in out and "原话2" in out
+    assert "hidden" not in out
+
+
+def test_feature_list_status_overrides_default_filter(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft", 2: "done"})
+    out = CliRunner().invoke(main, ["feature", "list", "--status", "done"]).output
+    assert "原话2" in out and "原话1" not in out
+
+
+def test_feature_list_empty_after_filter_explains(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "done"})
+    out = CliRunner().invoke(main, ["feature", "list"]).output
+    assert out.strip() == "No active features (1 hidden; use --all)."
+
+
+def test_feature_list_headline_prefers_summary_then_user_input(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft", 2: "draft", 3: "draft"})
+    f = tmp_path / ".features" / "001-f1" / "FEATURE.yaml"
+    f.write_text(f.read_text() + "summary: '一句话总结'\n", encoding="utf-8")
+    (tmp_path / ".features" / "002-f2" / "FEATURE.yaml").write_text(
+        "id: 2\ntitle: '002-f2'\nuser_input: |\n  \n  第二行才是标题\n", encoding="utf-8")
+    (tmp_path / ".features" / "003-f3" / "FEATURE.yaml").write_text(
+        "id: 3\ntitle: '003-f3'\nuser_input: ''\n", encoding="utf-8")
+    out = CliRunner().invoke(main, ["feature", "list"]).output
+    assert "一句话总结" in out
+    assert "第二行才是标题" in out
+    assert "003-f3" in out  # 都没有时回退目录名
+
+
+def test_feature_list_truncates_long_headline_by_display_width(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft"})
+    f = tmp_path / ".features" / "001-f1" / "FEATURE.yaml"
+    f.write_text(f.read_text().replace("user_input: '原话1'", "user_input: '" + "长" * 60 + "'"), encoding="utf-8")
+    lines = CliRunner().invoke(main, ["feature", "list"]).output.splitlines()
+    title = lines[1].split("P2  ", 1)[1]
+    assert title.endswith("…") and len(title) == 72 // 2  # 72 列 ÷ 2 列/字
+
+
+def test_feature_list_json_has_headline_and_summary(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _list_setup(tmp_path, {1: "draft"})
+    f = tmp_path / ".features" / "001-f1" / "FEATURE.yaml"
+    f.write_text(f.read_text() + "summary: '一句话总结'\n", encoding="utf-8")
+    rows = json.loads(CliRunner().invoke(main, ["feature", "list", "--format", "json"]).output)
+    assert rows[0]["headline"] == "一句话总结" and rows[0]["summary"] == "一句话总结"
