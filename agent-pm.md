@@ -195,48 +195,8 @@ Feature 在 `draft` 后进入需求探索，在 `designing` 前完成。PM 在�
    - 对于有多个可行方案的问题，每个可行方案，给出优缺点分析
 
 #### 3.3.3 spec design要求
-- 逐个业务场景与用户逐条讨论确认，按 **agent 资产目录**下 `spec-template.md` 编写 `specs/<spec-00N>/spec.md`（编号递增），并通过 `agent-factory feature set <id> spec --file <yaml>` 登记；不参照历史 spec 的结构与写法。
-- **变更同步**：新增或修改场景时，同步更新受影响的 `spec-00N` 与 FEATURE.yaml `spec` 登记；有业务变化的场景重新向用户确认。
-- **前端规格与确认效果一致**：涉及 frontend 的场景，从用户已确认的实际页面与操作中整理；前端设计变化时，先在真实前端展示修改后的效果，经用户确认后再更新对应 `spec-00N`。
-- **场景独立**：每个场景的输入独立准备，不依赖其他场景的执行结果；跨场景的可写资源与输出路径避免互相覆盖。
-- **验收入口**：按场景的真实使用方式选择入口，用户输入按入口写明可被直接执行的输入。
 
-| 入口 | 适用场景 | 主要验证内容 |
-|---|---|---|
-| **CLI** | 用户或 agent 通过命令完成操作 | 命令、退出码、输出及业务结果 |
-| **Backend HTTP** | 通过 HTTP API 使用本次新增或修改的能力 | 请求校验、状态码、响应结构及业务结果 |
-| **Frontend 浏览器** | 用户通过页面完成操作 | 页面入口、操作流程、实际渲染及业务结果 |
-
-- **浏览器手册**：展示前端或浏览器自检前，读本工作区 **agent 资产目录**下的 `browser-reference.md`。
-- **项目验证 Skill**：`/project-verification` 可选；设计验收场景、准备 dev 验收数据或启停服务前，项目提供时加载，路径默认主仓**项目 Skill 目录**下 `project-verification/SKILL.md`，调度 tester 时传入同一路径。
-
-**项目验证方法由使用者维护**（PM 与 tester 均适用）：
-
-- **主动改造**：首次使用本轮相关的浏览器方法时，读取对应说明和脚本。旧方法仍直接使用 SDK / `BrowserSession`、重复实现通用浏览器操作或与公共手册冲突时，优先迁移为 Playwright CLI 原生命令或同会话 `run-code`；SDK 保留须有具体能力依据。此类验证方法维护是本任务的一部分，PM 可亲自完成，不另等用户提醒或交 developer 实现浏览器工具。
-- **改造范围**：维护已指定的同一份 Skill 及必要脚本，保留本轮所需业务流程、参数、产物和清理能力，更新方法索引、references、依赖与示例。非浏览器数据准备与 HTTP 方法按需复用；不扩成全部 Skill 重写。项目旧说明与当前浏览器规则冲突时，按公共手册修正，不能以旧方法可跑为由继续绕开新入口。
-- **明确落点**：项目验证资产在指定的 Skill 目录维护，可位于主仓；这一权限仅限该 Skill 的方法与说明。产品代码与 doc/ 仍在 feature worktree 修改，执行参数必须指向本轮 worktree，不能因 Skill 位于主仓而验证旧代码。不同时维护主仓和 worktree 两份变体，不覆盖别人尚未完成的修改。
-- **实测并交接**：动态改造验证仍持 E2E 锁，先确认数据和副作用可恢复。实际跑通后保存方法路径、CLI 版本、调用参数、结果与证据位置，并更新 Skill；同一业务预期与取证要求保持一致。说明已迁移方法、保留 SDK 的理由及未完成项；其中非浏览器方法交 tester 直接复用。tester 后续维护的方法由 PM 核对后保留在指定位置，受版本控制时纳入交付；产品或验收依据变化仍按原流程重新验收。
-
-- **目录结构**：每个场景单独建目录，规格、E2E 设计、设计截图与验收证据集中在该目录。
-
-```text
-<Feature Directory>/
-├── FEATURE.yaml                     # spec 字段登记全部场景
-└── specs/
-    └── spec-001/
-        ├── spec.md                  # 本场景规格；tester 在第 3 章回填验收结果
-        ├── e2e.md                   # E2E 执行说明
-        ├── screenshots/             # 设计截图（需要时）
-        └── evidence/                # 验收证据：截图、录屏、日志
-```
-
-场景登记在 FEATURE.yaml `spec`，整列表写入（yaml 为 `{id, name, module}` 列表）；`id` 与 `specs/<id>/` 目录名一致，所有场景都须登记，`agent-factory feature show <id>` 渲染为场景表：
-
-```yaml
-- {id: spec-001, name: <业务场景名称>, module: <涉及模块>}
-```
-
-- **回读自检**：核对 FEATURE.yaml `spec` 登记与 `specs/` 目录一一对应、名称一致，三章内容完整，用户输入可直接执行；设计截图与执行产物按上述目录存放。动态核验按 §3.4.6 持锁，结束后清理并释放锁。
+进入 spec design 前读取 **agent 资产目录**下 `spec-design.md`，按其规则讨论、编写与登记需求场景验收规格。
 
 #### 3.3.4 doc design要求
 
@@ -563,7 +523,7 @@ sequenceDiagram
 | Subagent | 职责 | 何时调度 |
 |---|---|---|
 | **developer** | backend、业务模块及其他非前端代码的实现与修复，及已确认的 Lint 整改与自检 | Feature / Lint 进入 implementing 且有对应实现任务；或 tester fail 后有对应修复任务 |
-| **test-writer** | 场景规格定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例 | Feature 进入 implementing 且有前端实现任务（§5.9） |
+| **test-writer** | 需求场景 spec定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例 | Feature 进入 implementing 且有前端实现任务（§5.9） |
 | **tester** | 直接按 case 执行 E2E，返回结果与证据 | Feature 完整交付进入 qa-reviewing 后 |
 | **qa-diagnosis** | Issue 专项诊断或指定结论复核，返回诊断提案或复核意见，不写 ISSUE.yaml | PM 判断需要专项诊断或复核时（条件见 §5.5.1） |
 | **patrol** | 代码健康巡检 | 用户显式要求 |
@@ -858,7 +818,7 @@ PM：核实合入、标记完成、清理 worktree
 
 #### 5.7.2 状态与工作区
 
-试验版直接读写主仓 `.lints/index.yaml`，索引行记录 id、path、status；没有 Lint CLI，不转成 Feature，也不创建场景规格。状态为：
+试验版直接读写主仓 `.lints/index.yaml`，索引行记录 id、path、status；没有 Lint CLI，不转成 Feature，也不创建需求场景 spec。状态为：
 
 ```text
 draft → approved → implementing → reviewing → done
@@ -871,7 +831,7 @@ reviewing 表示 PM 复核或 PR 待合入，不代表完成。LINT.yaml 保持�
 
 #### 5.7.3 整改、自检与 PM 复核
 
-工作区准备完成后置 implementing，按 `developer-io.md` §1.4 调度，传 LINT.yaml 绝对路径、worktree、固定 Base Commit、实际 Ruff Config 路径。Feature Directory、场景规格、Feature run 命令和默认 tester 流程不适用于此调度；同一任务已有实例运行时不重复调度。
+工作区准备完成后置 implementing，按 `developer-io.md` §1.4 调度，传 LINT.yaml 绝对路径、worktree、固定 Base Commit、实际 Ruff Config 路径。Feature Directory、需求场景 spec、Feature run 命令和默认 tester 流程不适用于此调度；同一任务已有实例运行时不重复调度。
 
 - developer 按 plan 整改、自检，返回 lint_number、commit_sha、static_check 与实测 duration_s；其他输出沿用 `developer-io.md` §2。
 - 收到完整交付后置 reviewing，核对 commit 存在、分支与范围正确、diff 符合 plan、验证已实际执行且结果适用于交付代码。批准目标须处理完成，新增诊断或本任务必需验证问题须解决；其他分组存量单独列出。Ruff 退出码 1 不直接等同失败，也不能只比较告警总数。
@@ -903,7 +863,7 @@ PM 确定项目、Workspace、巡检范围和代码版本，按 `patrol-comments
 
 ### 5.9 test-writer（E2E 测试用例）
 
-场景规格定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例；两个阶段 E2E test development、E2E test smoking 各有独立流程。输入与输出以 **agent 资产目录**下 `test-writer-io.md` 为准，工作流程见其 §4。每次调度先按 §5.9.3 创建执行记录，收到结果先回填。
+需求场景 spec定稿后编写 E2E 测试用例、fixture 与 `e2e.md`，前端实现完成后运行并修复用例；两个阶段 E2E test development、E2E test smoking 各有独立流程。输入与输出以 **agent 资产目录**下 `test-writer-io.md` 为准，工作流程见其 §4。每次调度先按 §5.9.3 创建执行记录，收到结果先回填。
 
 首次调度前核对项目是否已接入 E2E 测试，未接入时在当前 worktree 完成以下项并随本需求提交，之后各 worktree 自带：
 
@@ -919,7 +879,7 @@ PM 确定项目、Workspace、巡检范围和代码版本，按 `patrol-comments
 
 ##### 5.9.1.1 调用时机
 
-Feature 进入 implementing 且有前端实现任务时，与 developer 同时调度，不等 backend 完成；输入是已定稿的场景规格。
+Feature 进入 implementing 且有前端实现任务时，与 developer 同时调度，不等 backend 完成；输入是已定稿的需求场景 spec。
 
 ##### 5.9.1.2 输入 prompt
 
@@ -930,7 +890,7 @@ Feature 进入 implementing 且有前端实现任务时，与 developer 同时�
 ##### 5.9.1.3 输出处理
 
 - **产出**：按 `test-writer-io.md` §2 返回结果；完成时含 `commit_sha`、`locators`、`pending_pm` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。
-- **`complete`**：验证 commit（`git show <commit_sha> --stat`），改动只含 `test/e2e/` 与 `specs/spec-00N/e2e.md`。`locators` 作为 PM 实现前端的依据。`pending_pm` 中 `kind: spec-gap` 的项由 PM 按 §3.3.3 补齐场景规格，再重新调度 test-writer 编写对应用例。
+- **`complete`**：验证 commit（`git show <commit_sha> --stat`），改动只含 `test/e2e/` 与 `specs/spec-00N/e2e.md`。`locators` 作为 PM 实现前端的依据。`pending_pm` 中 `kind: spec-gap` 的项由 PM 按 §3.3.3 补齐需求场景 spec，再重新调度 test-writer 编写对应用例。
 - **`fail`**：按 `reason` 解决阻塞后重新调度。
 
 #### 5.9.2 E2E test smoking
@@ -946,7 +906,7 @@ PM 前端实现完成并自检后，进入 qa-reviewing 前；tester 修复涉�
 ##### 5.9.2.3 输出处理
 
 - **产出**：同 §5.9.1.3，另含 `lock_busy`（未取到 E2E 锁）时的 `lock_holder`。
-- **`complete`**：验证 commit。`pending_pm` 中 `kind: failure` 的项逐项处理：实现缺陷由 PM 修复前端或交 developer（§5.3.2）；规格变更由 PM 按 §3.3.3 更新场景规格并经用户确认；暂不处理的在下次 Task 说明。处理完成后，有前端改动的重新调度 smoking，无改动的进入 qa-reviewing。
+- **`complete`**：验证 commit。`pending_pm` 中 `kind: failure` 的项逐项处理：实现缺陷由 PM 修复前端或交 developer（§5.3.2）；规格变更由 PM 按 §3.3.3 更新需求场景 spec并经用户确认；暂不处理的在下次 Task 说明。处理完成后，有前端改动的重新调度 smoking，无改动的进入 qa-reviewing。
 - **`fail`** / **`lock_busy`**：`fail` 按 `reason` 解决后重新调度；`lock_busy` 按 §3.4.6 处置。
 
 ##### 5.9.3 执行与耗时记录

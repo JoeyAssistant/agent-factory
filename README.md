@@ -246,7 +246,7 @@ project-root/
       FEATURE.yaml           ← spec 字段登记全部场景
       specs/
         spec-001/
-          spec.md            ← 本场景规格；第 3 章由 tester 回填验收结果
+          spec.md            ← 本需求场景 spec；第 3 章由 tester 回填验收结果
           e2e.md             ← E2E 执行说明（前端场景）
           screenshots/       ← 用户确认的设计截图（需要时）
           evidence/          ← 验收证据：截图、录屏、日志
@@ -318,9 +318,11 @@ agent-workspace/
 | `glossary.md` | 工作流通用术语的唯一定义；所有 Agent 的提示词、输出、文档以此为准 |
 | `development.md` | 项目部署规范：配置文件、部署脚本、部署指导文档三样东西的位置、格式与要求 |
 | `design-reference.md` | PM 设计阶段按需参考手册 |
+| `spec-design.md` | PM 进入 spec design 阶段的流程：需求场景讨论 → 逐行编写 → 登记 FEATURE.yaml |
+| `spec-template.md` | 需求场景 spec 的三章模板，tester 在第 3 章回填验收结果 |
 | `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
-| `tester.md` | 按 case 直接完成 E2E 验收，返回结果与证据 |
+| `tester.md` | 按需求场景 spec 独立执行验收，在第 3 章回填验收结果与证据 |
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
 | `patrol-comments.md` | 检视代码注释，输出优化建议报告 |
 | [claude-workflow-monitor](skills/claude-workflow-monitor/SKILL.md) | 在独立会话中观察 PM 与 subagent，分析耗时、返工和工作流改进点 |

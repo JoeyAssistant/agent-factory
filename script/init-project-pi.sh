@@ -66,7 +66,7 @@ ln -sfn agents/agent-pm.md .pi/APPEND_SYSTEM.md
 echo "==> .pi/APPEND_SYSTEM.md -> $(readlink .pi/APPEND_SYSTEM.md)（pi 宿主渲染产物）"
 
 # 5. 设计参考资产（io 模板已由 --agents 渲染，这里只复制无术语的参考资产）
-cp "$SCRIPT_DIR/glossary.md" "$SCRIPT_DIR/development.md" "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" "$SCRIPT_DIR/spec-template.md" "$SCRIPT_DIR/e2e-template.md" .pi/agents/
+cp "$SCRIPT_DIR/glossary.md" "$SCRIPT_DIR/development.md" "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" "$SCRIPT_DIR/spec-template.md" "$SCRIPT_DIR/spec-design.md" "$SCRIPT_DIR/e2e-template.md" .pi/agents/
 
 # 6. 拓扑配置（仅在缺失时生成；已有配置归用户所有，不覆盖）
 YAML_FILE=.pi/agents/agent-factory.yaml
