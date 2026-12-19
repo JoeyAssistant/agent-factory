@@ -2,7 +2,7 @@
 import pytest
 from pydantic import ValidationError
 
-from agent_factory.schema.feature import Background, E2ETestCase, ModuleSpec, Feature, Observation, QaCheckRun, SubagentRun
+from agent_factory.schema.feature import Background, Feature, QaCheckRun, SceneSpec, SubagentRun
 
 
 # === Background 测试 ===
@@ -27,59 +27,30 @@ def test_background_extra_forbidden():
         Background(pain_point="痛点", benefit="收益", extra="x")
 
 
-# === ModuleSpec 测试 ===
+# === SceneSpec 测试 ===
 
-def test_module_spec_functions():
-    ms = ModuleSpec(functions=["fn1", "fn2"])
-    assert ms.functions == ["fn1", "fn2"]
+def test_scene_spec_valid():
+    scene = SceneSpec(id="spec-001", name="创建任务", module="tasks")
+    assert scene.id == "spec-001"
+    assert scene.name == "创建任务"
+    assert scene.module == "tasks"
 
 
-def test_module_spec_extra_forbidden():
+@pytest.mark.parametrize("bad_id", ["SPEC-001", "spec-1", "spec-0001", "1", ""])
+def test_scene_spec_id_pattern(bad_id):
     with pytest.raises(ValidationError):
-        ModuleSpec(functions=[], extra="x")
+        SceneSpec(id=bad_id, name="x", module="y")
 
 
-# === E2ETestCase 测试 ===
-
-def test_e2e_test_case_valid():
-    tc = E2ETestCase(
-        name="t1", precondition="p",
-        inputs={"device_name": "XYANGS-RT-AS5PR-008"},
-        steps=["step1", "step2"],
-        observations=[Observation(check="日志行", expect="含 xxx")],
-        cleanup=["rm -f /tmp/qa-case1.json", "stop backend service"],
-    )
-    assert tc.name == "t1"
-    assert isinstance(tc.steps, list) and len(tc.steps) == 2
-    assert len(tc.observations) == 1
-    assert len(tc.cleanup) == 2
-
-
-def test_e2e_test_case_cleanup_defaults_empty():
-    """历史 FEATURE.yaml 无 cleanup 字段仍可解析；非空约束在写入/审批时校验。"""
-    tc = E2ETestCase(name="t1", precondition="p")
-    assert tc.cleanup == []
-
-
-def test_e2e_test_case_cleanup_na_valid():
-    """不需要/不涉及清理时，显式写 "N/A"。"""
-    tc = E2ETestCase(name="t1", precondition="p", cleanup="N/A")
-    assert tc.cleanup == "N/A"
-
-
-def test_e2e_test_case_cleanup_invalid_sentinel_fails():
+@pytest.mark.parametrize("field", ["name", "module"])
+def test_scene_spec_blank_field_fails(field):
     with pytest.raises(ValidationError):
-        E2ETestCase(name="t1", precondition="p", cleanup="n/a")
+        SceneSpec(id="spec-001", **{"name": "x", "module": "y", field: ""})
 
 
-def test_observation_missing_expect_fails():
+def test_scene_spec_extra_forbidden():
     with pytest.raises(ValidationError):
-        Observation(check="x")  # missing expect
-
-
-def test_e2e_test_case_extra_forbidden():
-    with pytest.raises(ValidationError):
-        E2ETestCase(name="t1", precondition="p", steps=["s"], observations=[], extra="x")
+        SceneSpec(id="spec-001", name="x", module="y", path="specs/spec-001/spec.md")
 
 
 # === Feature 测试 ===
@@ -98,8 +69,7 @@ def test_feature_minimal_valid():
     assert feature.title == "001-example-feature"
     assert feature.user_input == "用户原话：示例功能"
     assert feature.background is None
-    assert feature.spec == {}
-    assert feature.e2e_test_cases == []
+    assert feature.spec == []
     assert feature.subagent_runs == []
 
 
@@ -139,21 +109,21 @@ def test_feature_missing_user_input_fails():
 def test_feature_with_full_structure():
     kw = _valid_feature_kwargs()
     kw["background"] = Background(pain_point="痛点描述", benefit="收益描述")
-    kw["spec"] = {
-        "example_module": ModuleSpec(functions=["录入"]),
-        "report": ModuleSpec(functions=["汇总"]),
-    }
-    kw["e2e_test_cases"] = [
-        E2ETestCase(name="用例1", precondition="空数据", steps=["执行add"], observations=[Observation(check="add 结果", expect="有记录")]),
-        E2ETestCase(name="用例2", precondition="有数据", steps=["执行list"], observations=[Observation(check="list 结果", expect="返回列表")]),
+    kw["spec"] = [
+        SceneSpec(id="spec-001", name="创建任务", module="tasks"),
+        SceneSpec(id="spec-002", name="删除任务", module="tasks"),
     ]
     feature = Feature(**kw)
     assert feature.background is not None
     assert feature.background.pain_point == "痛点描述"
-    assert len(feature.spec) == 2
-    assert "example_module" in feature.spec
-    assert "report" in feature.spec
-    assert len(feature.e2e_test_cases) == 2
+    assert [scene.id for scene in feature.spec] == ["spec-001", "spec-002"]
+
+
+def test_feature_duplicate_spec_ids_fail():
+    kw = _valid_feature_kwargs()
+    kw["spec"] = [SceneSpec(id="spec-001", name="a", module="m"), SceneSpec(id="spec-001", name="b", module="m")]
+    with pytest.raises(ValidationError, match="unique"):
+        Feature(**kw)
 
 
 def test_feature_extra_field_forbidden():

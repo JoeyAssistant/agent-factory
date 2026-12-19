@@ -14,17 +14,14 @@ import click
 import yaml
 from pydantic import ValidationError
 
-from agent_factory.cases import case_design_issues, find_summary
 from agent_factory.cli.common import (
     dump_yaml, find_feature_dir, format_error, load_yaml, next_feature_id,
 )
-from agent_factory.cli.report import report_group
 from agent_factory.cli.worktree import WORKTREE_SUBDIR
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import (
-    FeatureStatus, FeatureSubagent, ModuleSpec, QaCheckRun, QaMode, SpecFunction, SubagentResult,
-    acceptance_design_issues, e2e_design_issues,
+    FeatureStatus, FeatureSubagent, QaCheckRun, QaMode, SceneSpec, SubagentResult,
 )
 
 
@@ -43,9 +40,6 @@ def _feature_doc() -> str:
 @click.group("feature", help=_feature_doc())
 def feature_group() -> None:
     """Operate feature FEATURE.yaml."""
-
-
-feature_group.add_command(report_group)
 
 
 @feature_group.command("new")
@@ -127,11 +121,9 @@ BACKGROUND_SUBFIELDS = {"pain_point", "benefit"}
 @click.argument("value", required=False)
 @click.option("--file", "file_path", type=click.Path(exists=True, path_type=Path),
               help="Read value from file")
-@click.option("--remove", is_flag=False, flag_value=True, default=False,
-              help="Delete spec.<module>（仅对 spec.<module> 路径生效）")
 def set_field(feature_id: int, field: str, value: str | None,
-              file_path: Path | None, remove: bool) -> None:
-    """Update FEATURE.yaml. 支持嵌套路径：background.pain_point / spec.<module>
+              file_path: Path | None) -> None:
+    """Update FEATURE.yaml. 支持嵌套路径：background.pain_point
 
     传值约定：多行长文本（user_input / background / spec 等）统一 `--file <path>` 传值——
     inline 传参在含引号 / $ / 反引号 / # 时 shell 转义不可靠，内容会静默截断或损坏；
@@ -139,37 +131,6 @@ def set_field(feature_id: int, field: str, value: str | None,
     """
     # --- parse field path ---
     head, _, sub = field.partition(".")
-
-    # spec.<module> path
-    if head == "spec":
-        try:
-            feature_directory = find_feature_dir(feature_id)
-        except FileNotFoundError as exc:
-            click.echo(format_error("NotFound", str(exc), None), err=True)
-            sys.exit(2)
-        summary = find_summary(feature_directory)
-        if summary is not None or (feature_directory / "specs").exists():
-            click.echo(format_error(
-                "InvalidField", f"该 Feature 使用 {summary.name if summary else 'specs/'}；不要在 FEATURE.yaml 重复维护规格", str(feature_directory)),
-                err=True)
-            sys.exit(4)
-        if not sub:
-            _invalid_field(field)
-        if "." in sub:
-            _invalid_field(field)  # field-level spec paths like spec.example_module.functions NOT supported
-        module = sub
-        if remove:
-            _spec_remove(feature_id, module); return
-        if not file_path:
-            click.echo(format_error("InvalidArgs",
-                f"spec.{module} 需要 --file <path>（ModuleSpec yaml）或 --remove", None), err=True)
-            sys.exit(4)
-        _spec_upsert(feature_id, module, file_path); return
-
-    # --remove only valid for spec.<module>
-    if remove:
-        click.echo(format_error("InvalidArgs", "--remove 仅对 spec.<module> 生效", None), err=True)
-        sys.exit(4)
 
     # Plain scalar fields
     if head in SCALAR_FIELDS and not sub:
@@ -188,25 +149,13 @@ def set_field(feature_id: int, field: str, value: str | None,
                 sys.exit(4)
             _set_background_whole(feature_id, file_path); return
 
-    # e2e_test_cases whole list
-    if field == "e2e_test_cases":
-        try:
-            feature_directory = find_feature_dir(feature_id)
-        except FileNotFoundError as exc:
-            click.echo(format_error("NotFound", str(exc), None), err=True)
-            sys.exit(2)
-        summary = find_summary(feature_directory)
-        if summary is not None or (feature_directory / "specs").exists():
-            click.echo(format_error(
-                "InvalidField", f"该 Feature 使用 {summary.name if summary else 'specs/'}；不要在 FEATURE.yaml 重复维护验收设计",
-                str(feature_directory)), err=True)
-            sys.exit(4)
+    # spec whole list
+    if field == "spec":
         if not file_path:
             click.echo(format_error("InvalidArgs",
-                "e2e_test_cases 整列表替换需 --file（yaml: list of {id, spec_refs, name, precondition, inputs, steps, observations[{check, expect}], cleanup}；cleanup 为非空步骤列表或 \"N/A\"）",
-                None), err=True)
+                "spec 整列表替换需 --file（yaml: list of {id, name, module}；id 形如 spec-001）", None), err=True)
             sys.exit(4)
-        _set_e2e_test_cases(feature_id, file_path); return
+        _set_spec(feature_id, file_path); return
 
     # deploy whole list
     if field == "deploy":
@@ -234,7 +183,7 @@ def _invalid_field(field: str) -> None:
     """Exit with invalid field error."""
     click.echo(format_error("InvalidField",
         f"Field '{field}' not supported. 合法形式：user_input / source_issue / background "
-        f"/ background.pain_point / background.benefit / spec.<module> / e2e_test_cases / deploy",
+        f"/ background.pain_point / background.benefit / spec / deploy",
         None), err=True)
     sys.exit(4)
 
@@ -282,73 +231,24 @@ def _set_background_whole(feature_id: int, file_path: Path) -> None:
     _save(feature_id, path, data)
 
 
-def _spec_upsert(feature_id: int, module: str, file_path: Path) -> None:
+def _set_spec(feature_id: int, file_path: Path) -> None:
     path, data = _load_feature(feature_id)
-    value = yaml.safe_load(file_path.read_text())
+    items = yaml.safe_load(file_path.read_text())
+    if items is None:
+        items = []
+    if not isinstance(items, list):
+        click.echo(format_error("ValidationError", "spec 必须是列表（yaml: list of {id, name, module}）", str(file_path)), err=True)
+        sys.exit(1)
     try:
-        module_spec = ModuleSpec.model_validate(value)
+        scenes = [SceneSpec.model_validate(item) for item in items]
     except ValidationError as exc:
         click.echo(format_error("ValidationError", str(exc), str(file_path)), err=True)
         sys.exit(1)
-    if not module_spec.functions or any(not isinstance(fn, SpecFunction) for fn in module_spec.functions):
-        click.echo(format_error("ValidationError",
-            f"spec.{module}.functions 必须是非空的 {{id, description}} 列表", str(file_path)), err=True)
-        sys.exit(1)
-    spec = data.get("spec") or {}
-    spec[module] = value
-    data["spec"] = spec
-    _save(feature_id, path, data)
-
-
-def _spec_remove(feature_id: int, module: str) -> None:
-    path, data = _load_feature(feature_id)
-    spec = data.get("spec") or {}
-    if module not in spec:
-        click.echo(format_error("NotFound", f"spec.{module} 不存在", None), err=True)
-        sys.exit(2)
-    del spec[module]
-    data["spec"] = spec
-    _save(feature_id, path, data)
-
-
-def _validate_e2e_cleanup(cases: list) -> list[str]:
-    """每条 E2E 用例必须声明非空 cleanup（防测试产物残留）。"""
-    if not isinstance(cases, list):
-        return ["e2e_test_cases 必须是列表"]
-    issues = []
-    for i, tc in enumerate(cases, 1):
-        if isinstance(tc, dict):
-            cleanup, name = tc.get("cleanup"), tc.get("name")
-        else:
-            cleanup, name = getattr(tc, "cleanup", None), getattr(tc, "name", None)
-        if cleanup == "N/A":
-            continue
-        if not isinstance(cleanup, list) or not any(
-            isinstance(item, str) and item.strip() for item in cleanup
-        ):
-            issues.append(
-                f"e2e_test_cases[{i}]（{name or f'#{i}'}）cleanup 为空："
-                f"必须声明清理步骤，或写 \"N/A\"（不需要/不涉及）")
-    return issues
-
-
-def _set_e2e_test_cases(feature_id: int, file_path: Path) -> None:
-    path, data = _load_feature(feature_id)
-    cases = yaml.safe_load(file_path.read_text())
-    issues = _validate_e2e_cleanup(cases)
-    if issues:
-        click.echo(format_error("ValidationError", "; ".join(issues), str(file_path)), err=True)
-        sys.exit(1)
-    data["e2e_test_cases"] = cases
+    data["spec"] = [scene.model_dump(mode="json") for scene in scenes]
     try:
-        feature = Feature.model_validate(data)
+        Feature.model_validate(data)
     except ValidationError as exc:
         click.echo(format_error("ValidationError", str(exc), str(path)), err=True)
-        sys.exit(1)
-    # 仅检查本次写入的用例；既有未迁移的 spec 在 approved 前补齐。
-    issues = e2e_design_issues(feature.e2e_test_cases)
-    if issues:
-        click.echo(format_error("ValidationError", "; ".join(issues), str(path)), err=True)
         sys.exit(1)
     _save(feature_id, path, data)
 
@@ -560,53 +460,11 @@ def _render_feature_markdown(feature: Feature, directory: Path | None = None) ->
             f"**收益**: {feature.background.benefit}",
             "",
         ]
-    summary = find_summary(directory) if directory is not None else None
-    if summary is not None:
-        lines += ["## Acceptance Design", "", f"Source: `{summary.name}`", ""]
-        lines.extend(summary.read_text(encoding="utf-8").splitlines())
+    if feature.spec:
+        lines += ["## 场景登记", "", "| 编号 | 场景名称 | 涉及模块 | 详情 |", "|---|---|---|---|"]
+        for scene in feature.spec:
+            lines.append(f"| {scene.id} | {scene.name} | {scene.module} | [spec.md](specs/{scene.id}/spec.md) |")
         lines.append("")
-    elif feature.spec:
-        for module_name, module_spec in feature.spec.items():
-            lines += [f"## Spec — {module_name}", ""]
-            if module_spec.functions:
-                lines.append("**Functions**:")
-                for i, fn in enumerate(module_spec.functions, 1):
-                    if isinstance(fn, SpecFunction):
-                        lines.append(f"{i}. **{fn.id}**: {fn.description}")
-                    else:
-                        lines.append(f"{i}. {fn}")
-                lines.append("")
-    if feature.e2e_test_cases:
-        lines.append("## E2E Test Cases")
-        lines.append("")
-        for tc in feature.e2e_test_cases:
-            lines += [
-                f"### {tc.id + ': ' if tc.id else ''}{tc.name}",
-                f"- **spec_refs**: {', '.join(tc.spec_refs) if tc.spec_refs else '未关联'}",
-                f"- **precondition**: {tc.precondition}",
-                f"- **inputs**: {json.dumps(tc.inputs, ensure_ascii=False) if tc.inputs else '-'}",
-                "",
-                "**steps**:",
-            ]
-            for i, step in enumerate(tc.steps, 1):
-                lines.append(f"  {i}. {step}")
-            lines.append("")
-            lines.append("**observations**:")
-            if tc.observations:
-                for j, obs in enumerate(tc.observations, 1):
-                    lines += [f"  {j}. `{obs.check}` → **expect**: {obs.expect}"]
-            else:
-                lines.append("  无")
-            lines.append("")
-            lines.append("**cleanup**:")
-            if tc.cleanup == "N/A":
-                lines.append("  N/A（不需要/不涉及清理）")
-            elif tc.cleanup:
-                for k, step in enumerate(tc.cleanup, 1):
-                    lines.append(f"  {k}. {step}")
-            else:
-                lines.append("  无")
-            lines.append("")
     if feature.deploy:
         lines += ["## Deploy", ""]
         for i, item in enumerate(feature.deploy, 1):
@@ -752,20 +610,16 @@ def _validate_transition_requirements(current: FeatureStatus, target: FeatureSta
         if not bg or not (bg.benefit or "").strip():
             issues.append("background.benefit is empty")
     elif current == FeatureStatus.DESIGNING and target == FeatureStatus.APPROVED:
-        if (directory / "specs.md").is_file() or (directory / "specs").is_dir():
-            if feature.spec or feature.e2e_test_cases:
-                issues.append("specs/ 场景规格已存在时，FEATURE.yaml 不得同时维护 spec 或 e2e_test_cases")
-            if not list((directory / "specs").glob("*/spec.md")):
-                issues.append("specs/ 下没有 spec.md（至少需要一个可验收场景）")
-        elif (directory / "SPEC.md").is_file():
-            if feature.spec or feature.e2e_test_cases:
-                issues.append("SPEC.md 已存在时，FEATURE.yaml 不得同时维护 spec 或 e2e_test_cases")
-        else:
-            if not feature.spec:
-                issues.append("场景规格缺失：specs/ 下无 spec.md，FEATURE.yaml 也无 spec（至少需要一个可验收场景）")
-            issues.extend(acceptance_design_issues(feature))
-            if not issues:
-                issues.extend(case_design_issues(directory, feature.spec))
+        spec_dirs = {p.parent.name for p in (directory / "specs").glob("*/spec.md") if p.is_file()}
+        registered = {scene.id for scene in feature.spec}
+        if not spec_dirs:
+            issues.append("specs/ 下没有 spec.md（至少需要一个可验收场景）")
+        if not registered:
+            issues.append("FEATURE.yaml spec 为空，先 feature set spec --file 登记场景")
+        if missing := sorted(registered - spec_dirs):
+            issues.append(f"spec 已登记但 specs/<id>/spec.md 缺失：{', '.join(missing)}")
+        if unregistered := sorted(spec_dirs - registered):
+            issues.append(f"specs/ 下有 spec.md 但未登记到 FEATURE.yaml spec：{', '.join(unregistered)}")
     # approved→implementing: no check (decisions removed)
     return issues
 

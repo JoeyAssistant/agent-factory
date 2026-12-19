@@ -7,7 +7,6 @@ import pytest
 
 from agent_factory.cli import main
 from agent_factory.cli.common import dump_yaml, load_yaml
-from agent_factory.report import acceptance_basis_digest
 
 
 @pytest.fixture
@@ -216,11 +215,10 @@ def seed_legacy_children(path, run_id, records):
     dump_yaml(path, data)
 
 
-def test_child_runs_persist_idempotently_without_changing_acceptance_basis(run_feature):
+def test_child_runs_persist_idempotently_without_changing_spec(run_feature):
     runner, path, index = run_feature
     index_before = index.read_bytes()
     spec_before = load_yaml(path)["spec"]
-    basis_before = acceptance_basis_digest(load_yaml(path))
     record = start(runner)
     seed_legacy_children(path, record["id"], [child_run(3), child_run(), child_run(2)])
     source = child_file(path, [child_run(3), child_run(), child_run(2)])
@@ -232,7 +230,6 @@ def test_child_runs_persist_idempotently_without_changing_acceptance_basis(run_f
     assert data["subagent_runs"][0]["child_runs"] == children
     assert data["spec"] == spec_before
     assert index.read_bytes() == index_before
-    assert acceptance_basis_digest(data) == basis_before
     saved = path.read_bytes()
     assert finish(runner, record["id"], duration=30, child_runs_file=source).output == reply.output
     assert path.read_bytes() == saved

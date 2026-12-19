@@ -29,50 +29,12 @@ class Background(BaseModel):
     benefit: Optional[str] = Field(None, description="带来什么收益")
 
 
-class SpecFunction(BaseModel):
-    """带稳定编号的规格点；编号在 feature 内唯一，不随排序变化。"""
+class SceneSpec(BaseModel):
+    """场景登记；正文在 specs/<id>/spec.md，由 PM 按 spec-template.md 编写。"""
     model_config = ConfigDict(extra="forbid")
-    id: str = Field(..., pattern=r"^SPEC-[0-9]{3,}$")
-    description: str = Field(..., min_length=1, description="触发条件、系统行为、可观察结果")
-
-    @field_validator("description")
-    @classmethod
-    def _description_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("spec description must not be blank")
-        return value
-
-
-class ModuleSpec(BaseModel):
-    """单个模块的需求规格（spec 按 module dict 的 value）."""
-    model_config = ConfigDict(extra="forbid")
-    # 字符串仅用于读取既有文件；新设计的写入检查由 CLI 执行。
-    functions: list[Union[SpecFunction, str]] = Field(default_factory=list,
-        description="规格点列表，新写入使用 {id, description}")
-
-
-class Observation(BaseModel):
-    """E2E 观测点（可观测的断言）。"""
-    model_config = ConfigDict(extra="forbid")
-    check: str = Field(..., description="测试验证点（可 grep / 可查的观测）")
-    expect: str = Field(..., description="预期结果（断言）")
-
-
-class E2ETestCase(BaseModel):
-    """E2E 验收用例（可构造、可观测、可运行）。"""
-    model_config = ConfigDict(extra="forbid")
-    id: Optional[str] = Field(None, pattern=r"^E2E-[0-9]{3,}$",
-        description="feature 内稳定用例编号；既有文件可能缺失")
-    spec_refs: list[str] = Field(default_factory=list,
-        description="本用例覆盖的 SPEC 编号，一个用例可覆盖多项规格")
-    name: str = Field(..., description="用例名")
-    precondition: str = Field(..., description="前置条件")
-    inputs: dict = Field(default_factory=dict, description="测试输入（可构造参数 key: value）")
-    steps: list[str] = Field(default_factory=list, description="测试步骤（可运行，逐步）")
-    observations: list[Observation] = Field(default_factory=list,
-        description="观测点列表（可观测，每条 {check, expect}）")
-    cleanup: Union[list[str], Literal["N/A"]] = Field(default_factory=list,
-        description="清理步骤（删除 /tmp 测试文件、停止服务、恢复测试数据等）；不需要/不涉及清理时写 \"N/A\"。E2E 用例必填")
+    id: str = Field(..., pattern=r"^spec-[0-9]{3,}$", description="场景编号，与 specs/<id>/ 目录名一致")
+    name: str = Field(..., min_length=1, description="场景名称")
+    module: str = Field(..., min_length=1, description="涉及模块")
 
 
 class WorktreeInfo(BaseModel):
@@ -175,7 +137,7 @@ class SubagentRun(TimedRun):
         task_ids = [run.task_id for run in self.child_runs if run.task_id is not None]
         if len(task_ids) != len(set(task_ids)):
             raise ValueError("child task_ids must be unique within a tester run")
-        # 同类检查重试时，以末次执行判定；历史失败保留供演进分析。
+        # 同类检查重试时，以末次执行的验收结果为准；历史失败保留供演进分析。
         latest = {run.agent: run for run in sorted(self.child_runs, key=lambda run: run.id)}
         if self.result == "pass" and any(run.result != "pass" for run in latest.values()):
             raise ValueError("tester pass requires each latest child check to pass")
@@ -200,10 +162,8 @@ class Feature(BaseModel):
     background: Optional[Background] = Field(None, description="需求背景（draft 阶段填）")
     source_issue: Optional[int] = Field(None, ge=1, le=999,
         description="来源 issue 编号（由 issue 转换而来时写入）")
-    spec: dict[str, ModuleSpec] = Field(default_factory=dict,
-        description="历史 Feature 的结构化规格；新 Feature 使用 SPEC.md 汇总和 specs/<编号>/spec.md 正文")
-    e2e_test_cases: list[E2ETestCase] = Field(default_factory=list,
-        description="历史 YAML 用例；新流程在 specs/<编号>/spec.md 同时维护规格与验收设计")
+    spec: list[SceneSpec] = Field(default_factory=list,
+        description="场景登记表：每个可验收场景一条，id 与 specs/<id>/spec.md 目录对应；通过 `feature set spec --file` 整列表写入")
     deploy: list[str] = Field(default_factory=list,
         description="上线变更清单：代码合入后需人工完成的操作，一条一行，写清「做什么 + 怎么算完成」；无则为空列表")
     # 父子关联（拆分产生）：由 CLI 在 `feature new --parent` 时一次写入，之后不变
@@ -224,45 +184,8 @@ class Feature(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def _acceptance_references(self):
-        spec_ids = [fn.id for module in self.spec.values()
-                    for fn in module.functions if isinstance(fn, SpecFunction)]
-        if len(spec_ids) != len(set(spec_ids)):
+    def _unique_spec_ids(self):
+        ids = [scene.id for scene in self.spec]
+        if len(ids) != len(set(ids)):
             raise ValueError("spec ids must be unique within a feature")
-        case_ids = [case.id for case in self.e2e_test_cases if case.id is not None]
-        if len(case_ids) != len(set(case_ids)):
-            raise ValueError("E2E ids must be unique within a feature")
-        for case in self.e2e_test_cases:
-            if len(case.spec_refs) != len(set(case.spec_refs)):
-                raise ValueError(f"{case.id or case.name}: duplicate spec_refs")
-            missing = set(case.spec_refs) - set(spec_ids)
-            if missing:
-                raise ValueError(f"{case.id or case.name}: unknown spec_refs: {', '.join(sorted(missing))}")
         return self
-
-
-def acceptance_design_issues(feature: Feature) -> list[str]:
-    """新设计的结构完整性；业务场景与用例由 PM 同步设计。"""
-    issues = []
-    for module_name, module in feature.spec.items():
-        if not module.functions or any(not isinstance(fn, SpecFunction) for fn in module.functions):
-            issues.append(f"spec.{module_name}.functions 必须是非空的 {{id, description}} 列表")
-    return issues
-
-
-def e2e_design_issues(cases: list[E2ETestCase]) -> list[str]:
-    """检查用例结构，不替代规格覆盖与预期的语义 review。"""
-    issues = []
-    for case in cases:
-        label = case.id or case.name
-        if case.id is None:
-            issues.append(f"{label}: 缺少 E2E 编号 id")
-        if not case.spec_refs:
-            issues.append(f"{label}: spec_refs 不能为空")
-        if not case.name.strip() or not case.precondition.strip():
-            issues.append(f"{label}: name / precondition 不能为空")
-        if not case.steps or any(not step.strip() for step in case.steps):
-            issues.append(f"{label}: steps 必须是非空操作步骤")
-        if not case.observations or any(not obs.check.strip() or not obs.expect.strip() for obs in case.observations):
-            issues.append(f"{label}: observations 必须包含非空 check / expect")
-    return issues
