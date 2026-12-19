@@ -7,6 +7,8 @@ description: Writes Playwright E2E tests by business scenario after the scene sp
 
 ## 1 术语表
 
+本节是 Playwright 领域的专有词；工作流通用术语（Feature、spec、component 等）以 **agent 资产目录**下 `glossary.md` 为准。
+
 | 术语 | 定义 |
 |---|---|
 | E2E test development | 场景规格定稿后，按规格编写 E2E 测试用例与 E2E 执行说明的阶段 |

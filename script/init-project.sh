@@ -80,7 +80,7 @@ python3 "$SCRIPT_DIR/script/render-prompt.py" claude --agents .claude/agents
 python3 "$SCRIPT_DIR/script/render-prompt.py" claude -o .claude/agents/agent-pm.md
 
 # 5. PM 设计阶段参考资产（与 subagents 同落点，不进项目根）
-cp "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" .claude/agents/
+cp "$SCRIPT_DIR/glossary.md" "$SCRIPT_DIR/development.md" "$SCRIPT_DIR/design-reference.md" "$SCRIPT_DIR/agent-architecture.drawio" "$SCRIPT_DIR/browser-reference.md" .claude/agents/
 
 # 6. 拓扑配置（仅在缺失时生成；已有配置归用户所有，不覆盖）
 YAML_FILE=.claude/agents/agent-factory.yaml

@@ -308,6 +308,8 @@ agent-workspace/
 | `agent-pm.md` | PM system prompt 源文件，用户主入口，负责需求设计、前端实现与工作流调度；路径术语与子代理机制为宿主中立写法，部署时渲染 |
 | `<target>-subagent-dispatch.md` | 宿主特定的 §5.2.1「调用方式」整节，文件名自带目标名（`pi-agent-` / `claude-`）；占位符 `{{X_Y}}` 对应 `<target>-x-y.md`；资产路径映射内置在渲染器 `TARGET_PATHS` |
 | `script/render-prompt.py` | 按目标渲染 PM 正文（`<target> -o <file>`）与全部角色文件（`<target> --agents <dir>`）；供两个 init 脚本调用 |
+| `glossary.md` | 工作流通用术语的唯一定义；所有 Agent 的提示词、输出、文档以此为准 |
+| `development.md` | 项目部署规范：配置文件、部署脚本、部署指导文档三样东西的位置、格式与要求 |
 | `design-reference.md` | PM 设计阶段按需参考手册 |
 | `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
