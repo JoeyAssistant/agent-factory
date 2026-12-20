@@ -108,14 +108,14 @@
 
 Feature 的查看、管理与流转优先用 `agent-factory feature` 命令，必要时直接读写文件。
 
-#### 3.2.1 状态机
+**状态转换**：
 
 draft → exploring → designing → approved → implementing → qa-reviewing → done
 qa-reviewing → implementing（tester fail 返修）→ qa-reviewing
 qa-reviewing → designing（重新进行需求开发，重走 approved 起的后续流程）
 任意非终态 → cancelled
 
-#### 3.2.2 命令
+**命令**：
 
 | 操作 | 命令 |
 |---|---|
