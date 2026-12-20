@@ -204,3 +204,65 @@ def test_feature_delete_removes_nested_worktree_registration(tmp_path, monkeypat
     listing = _git(tmp_path, "worktree", "list", "--porcelain").stdout
     assert "001-example-feature" not in listing
     assert "prunable" not in listing
+
+
+def test_worktree_remove_syncs_base_after_pr_merge(tmp_path, monkeypatch):
+    """PR 模式：远端 main 已含 feature 分支、本地 main 落后。remove 自动 ff 本地 main 再删分支。"""
+    monkeypatch.chdir(tmp_path)
+    _git(tmp_path, "-c", "init.defaultBranch=main", "init", "-q")
+    _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t",
+         "commit", "-q", "--allow-empty", "-m", "init")
+    remote = tmp_path.parent / f"{tmp_path.name}-remote.git"
+    _git(tmp_path.parent, "init", "-q", "--bare", str(remote))
+    _git(tmp_path, "remote", "add", "origin", str(remote))
+    _git(tmp_path, "push", "-q", "-u", "origin", "main")
+    (tmp_path / ".features").mkdir()
+    (tmp_path / ".features" / "index.yaml").write_text("features: []\n")
+    runner = CliRunner()
+    _new_feature(runner)
+    result = runner.invoke(main, ["worktree", "new", "1", "--base", "main"])
+    assert result.exit_code == 0, result.output
+    wt = tmp_path / ".features" / "001-example-feature" / "worktree"
+    (wt / "change.txt").write_text("x")
+    _git(wt, "add", "change.txt")
+    _git(wt, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "feat")
+    feature_tip = _git(wt, "rev-parse", "HEAD").stdout.strip()
+
+    # 模拟 PR 合入：远端 main 前进到 feature tip，本地 main 不动
+    _git(wt, "push", "-q", "origin", "feature/001-example-feature:main")
+    assert _git(tmp_path, "rev-parse", "main").stdout.strip() != feature_tip
+    # 未同步前 -d 会被拒
+    assert subprocess.run(["git", "branch", "-d", "feature/001-example-feature"],
+                          cwd=tmp_path, capture_output=True).returncode != 0
+
+    _set_status_done(tmp_path)
+    result = runner.invoke(main, ["worktree", "remove", "1"])
+    assert result.exit_code == 0, result.output
+    assert _git(tmp_path, "rev-parse", "main").stdout.strip() == feature_tip
+    assert "feature/001-example-feature" not in _git(tmp_path, "branch", "--list").stdout
+
+
+def test_worktree_remove_rejects_unmerged_branch_without_remote_merge(tmp_path, monkeypatch):
+    """分支既未合入本地、也未合入远端：remove 不偷删，报错交 --force。"""
+    monkeypatch.chdir(tmp_path)
+    _git(tmp_path, "-c", "init.defaultBranch=main", "init", "-q")
+    _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t",
+         "commit", "-q", "--allow-empty", "-m", "init")
+    remote = tmp_path.parent / f"{tmp_path.name}-remote.git"
+    _git(tmp_path.parent, "init", "-q", "--bare", str(remote))
+    _git(tmp_path, "remote", "add", "origin", str(remote))
+    _git(tmp_path, "push", "-q", "-u", "origin", "main")
+    (tmp_path / ".features").mkdir()
+    (tmp_path / ".features" / "index.yaml").write_text("features: []\n")
+    runner = CliRunner()
+    _new_feature(runner)
+    runner.invoke(main, ["worktree", "new", "1", "--base", "main"])
+    wt = tmp_path / ".features" / "001-example-feature" / "worktree"
+    (wt / "change.txt").write_text("x")
+    _git(wt, "add", "change.txt")
+    _git(wt, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "feat")
+    _set_status_done(tmp_path)
+
+    result = runner.invoke(main, ["worktree", "remove", "1"])
+    assert result.exit_code == 1, result.output
+    assert "feature/001-example-feature" in _git(tmp_path, "branch", "--list").stdout

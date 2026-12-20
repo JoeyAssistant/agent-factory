@@ -48,6 +48,21 @@ def _branch_exists(branch: str) -> bool:
     return bool(_git("branch", "--list", branch).stdout.strip())
 
 
+def _sync_base_then_delete(branch: str, base: str) -> subprocess.CompletedProcess:
+    """PR 模式：远端已合入但本地 base 落后，-d 拒绝。fetch 后确认 branch 已在远端 base 中，
+    ff 本地 base 再 -d。squash 合入（tip 非祖先）或工作区脏时不处理，交回调用方报错。"""
+    if _git("fetch", "origin", base).returncode != 0:
+        return _git("branch", "-d", branch)
+    if _git("merge-base", "--is-ancestor", branch, "FETCH_HEAD").returncode != 0:
+        return _git("branch", "-d", branch)
+    current = _git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if current == base:
+        _git("merge", "--ff-only", "FETCH_HEAD")
+    else:
+        _git("fetch", "origin", f"{base}:{base}")
+    return _git("branch", "-d", branch)
+
+
 def _git_fail(result: subprocess.CompletedProcess, context: str) -> None:
     """Print git stderr and exit 1."""
     click.echo(format_error("GitError", result.stderr.strip() or result.stdout.strip(), context), err=True)
@@ -243,6 +258,8 @@ def remove(feature_id: int, force: bool) -> None:
     # 删分支（-d 安全删除，--force 用 -D）；分支已不存在（平台删源分支 / 本地已 prune）视为已清理
     if _branch_exists(wt.branch):
         r = _git("branch", "-D" if force else "-d", wt.branch)
+        if r.returncode != 0 and not force and wt.base and wt.base != "HEAD":
+            r = _sync_base_then_delete(wt.branch, wt.base)
         if r.returncode != 0:
             _git_fail(r, f"git branch -d {wt.branch}（分支未合并时 -d 拒绝；确认后 --force 走 -D）")
     else:

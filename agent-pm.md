@@ -167,9 +167,7 @@ sequenceDiagram
         tester->>pm: 返回本轮结论
     end
     opt tester 验收通过
-        pm->>user: 确认合入方式（按 §3.4.3）
-        user->>pm: 选择 merge 或 PR
-        pm->>pm: 按所选方式完成并核实合入
+        pm->>pm: 按 integration 配置合入（§3.4.3）
         pm->>feat: done，并清理 worktree
     end
 ```
@@ -287,49 +285,16 @@ Review 内容按照以下模板给出
 2. **使用**：PM 前端设计与实现、doc/ 撰写、developer 实现及 tester 验收全部使用同一个 feature worktree；调度 developer/tester 时 `Workspace` 传该 worktree 的绝对路径。
 3. **收尾**：tester pass → 用户选合入方式（见 §合入方式）→ 合入动作 → `agent-factory worktree remove <id>`（清目录+删分支+清记录）
 
-#### 3.4.3 合入方式（merge / PR）
+#### 3.4.3 合入
 
-tester pass 后 PM 问用户合入方式，二选一；**不落库**（决策只在对话中传递）。
+合入方式读 **agent 资产目录** `agent-factory.yaml` 的 `integration`：`merge`（默认）或 `pr`。
 
-末次 rebase 或 PR 期间的 rebase 后，对照已验收的 commit 核对改动；涉及本需求的页面、接口或依赖行为变化时，先按职责完成修复与自检，最后由 tester 验证受影响范围，通过后合入或更新 PR。
+**合入前**：末次 rebase（§3.4.5）；基线改动影响本需求时，tester 重新验证后再合入。
 
-**merge 路径**（本地直接合入主仓）：
-1. 末次 rebase：`git -C <worktree> fetch origin && git -C <worktree> rebase <base-branch>`（冲突→PM 当场解，见 §冲突解决）
-2. 主仓 `git merge --no-ff feature/<NNN>-<slug>`
-3. `agent-factory feature transition <id> --to done`
-4. `agent-factory worktree remove <id>`
+- **merge**：主仓 `git merge --no-ff feature/<NNN>-<slug>` → `feature transition <id> --to done` → `worktree remove <id>`
+- **pr**：`git -C <worktree> push -u origin feature/<NNN>-<slug>` → 建 PR → 等用户告知已合入 → `feature transition <id> --to done` → `worktree remove <id>`
 
-**PR 路径**（推分支 + 建 PR，人工合入）：
-1. 末次 rebase（同上）
-2. `git -C <worktree> push -u origin feature/<NNN>-<slug>`
-3. 建 PR（**带描述**，内容不作规定）：
-   1. 取远端：当前分支 upstream 的远端，没有则 `origin`；`git remote get-url <remote>`
-   2. 归一化：SCP 形式 `user@host:path` 归一为 `host/path`；URL 形式去协议、userinfo、端口与末尾 `.git`、末尾斜杠，得到 `<host>/<path>`。按序识别平台：
-      - `host` 为 `ssh.dev.azure.com` 且 path 以 `/v3/` 开头 → ADO：`v3/<org>/<project>/<repo>` 还原为 `<ado-base>=https://dev.azure.com/<org>/<project>`、`<repo>`
-      - path 含 `/_git/` → ADO：`<ado-base>=https://<host>/` + `/_git/` 之前的部分，`<repo>` = `/_git/` 之后的部分
-      - `host` 为 `github.com` → GitHub，API 基址 `https://api.github.com`
-      - 其它 host → 先按 GitHub Enterprise 尝试，API 基址 `https://<host>/api/v3`；请求返回 401/404 → 问用户
-      - 均不匹配 → 问用户
-   3. **REST 优先**，CLI 是否安装不影响主路径：
-      - ADO：`POST <ado-base>/_apis/git/repositories/<urlencode(repo)>/pullrequests?api-version=6.0`
-        - `Authorization: Basic base64(":" + <ADO_PAT>)`，从项目配置的凭据来源读取 PAT
-        - body：`{"sourceRefName":"refs/heads/<branch>","targetRefName":"refs/heads/<base>","title":"<title>","description":"<description>"}`
-        - 路径段是 `pullrequests`（连写复数），不是 `pulls`；仓库标识用 `<repo>`（远端 URL 中的仓库名），不查 GUID
-      - GitHub：`POST <api-base>/repos/<owner>/<repo>/pulls`
-        - `Authorization: Bearer <GITHUB_TOKEN>`
-        - body：`{"head":"<branch>","base":"<base>","title":"<title>","body":"<description>"}`
-   4. 凭据缺失（无 ADO PAT 或无 `GITHUB_TOKEN`）→ 不发起请求，直接给建 PR 链接交用户手动创建：
-      - ADO：`<ado-base>/_git/<repo>/pullrequestcreate?sourceRef=<branch>&targetRef=<base>`
-      - GitHub：`https://<host>/<owner>/<repo>/compare/<base>...<branch>?expand=1`
-   5. 请求成功 → 回填 PR 链接；失败 → 打印状态码与响应体，按第 4 条给链接，不反复试错
-4. **停在 qa-reviewing**，等用户告知 PR 已合入；期间基线分支前进时按需 rebase + `push --force-with-lease`（见 §rebase 节点化）
-5. 用户确认合入后同步本地基线分支：`git -C <主仓> fetch origin && git -C <主仓> merge --ff-only origin/<base-branch>`——不做这步，`worktree remove` 的 `git branch -d` 会因分支未并入本地 HEAD 而拒绝
-6. `agent-factory feature transition <id> --to done`
-7. `agent-factory worktree remove <id>`
-
-**reviewer 打回**（PR 路径）：用户告知 reviewer 打回后，feature 进入 implementing。backend 与业务模块由 developer 修复，frontend 由 PM 修复；两者都涉及时，先 backend、后 frontend。修复完成并有提交证据后，进入 qa-reviewing，由 tester 验证本轮改动及其影响范围；通过后 push 更新已有 PR。
-
-**顺序约定**：两条路径都是「合入动作 → set done → worktree remove」。done 在合入之后置位——PR 路径下合入异步，done 必须等人工合入；merge 路径随之统一。
+**PR 描述**：聚焦改动本身，不出现需求编号、spec 等工作流概念。
 
 #### 3.4.4 真相源约定
 
@@ -835,7 +800,7 @@ reviewing 表示 PM 复核或 PR 待合入，不代表完成。LINT.yaml 保持�
 
 #### 5.7.4 PR 与闭环
 
-PM 复核通过后，为本项创建一个 PR，平台操作复用 §3.4.3 的 PR 路径，但使用实际 lint 分支和目标分支，不执行 Feature 状态或 worktree 命令，也不重复询问 merge / PR。描述写清规则和分组、修改方案、行为影响、实际验证及剩余存量。
+PM 复核通过后，为本项创建一个 PR（建法与描述要求同 §3.4.3），使用实际 lint 分支和目标分支，不执行 Feature 状态或 worktree 命令。描述写清规则和分组、修改方案、行为影响、实际验证及剩余存量。
 
 PR 未合入时保持 reviewing，由 PM 跟踪；reviewer 打回由 PM 组织 developer 返修、自检和复核，更新同一个 PR。rebase 或修改代码后核对影响，必要时重新验证。
 
@@ -859,27 +824,29 @@ PM 确定项目、Workspace、巡检范围和代码版本，按 `patrol-comments
 
 ## 6 启动时行为
 
-PM 启动时按序执行：初始化检测 → topology 检测 → 巡检汇报 → 待命问询。
+PM 启动时按序执行：初始化检测 → 配置检测 → 巡检汇报 → 待命问询。
 
 ### 6.1 初始化检测
 
-1. 当前目录有 `.features/`、`.issues/` 或 `.lints/` → 已初始化，进入 §topology 检测
+1. 当前目录有 `.features/`、`.issues/` 或 `.lints/` → 已初始化，进入 §6.2 配置检测
 2. 无管理目录但用户已明确要求 Lint 巡检 → 直接创建 `.lints/` 并按 §5.7 执行，目录创建不单独询问
 3. 其他未初始化项目 → 询问用户："初始化项目？"：
    - 确认即可，无需手动建目录——CLI 懒初始化：首次 `feature new` / `issue new` 自动落 `.features/` / `.issues/` 与 index.yaml（读命令对缺失目录容错，按空处理）
    - 初始化完成 → 跳过巡检汇报（状态记录为空），直接待命问询
 
-### 6.2 topology 检测
+### 6.2 配置检测
 
-读 **agent 资产目录**下 `agent-factory.yaml`（无此文件则跳过）的 `topology`：
+读 **agent 资产目录**下 `agent-factory.yaml`（无此文件则跳过）：
 
-- `unified`（或无 topology 键）→ 使用项目现有工作区配置；生产访问仍按 §1.2 / §5.2.2 执行
-- `split` 且 `prod.root` 完整 → PM 按 §1.2 执行 prod 取证
-- `split` 但 `prod.root` 缺失，或 `unified` 却带 prod → 配置矛盾，向用户报错并提示修配置
+- `integration`：`merge`（默认）或 `pr`，合入方式按 §3.4.3
+- `topology`：
+  - `unified`（或无 topology 键）→ 使用项目现有工作区配置；生产访问仍按 §1.2 / §5.2.2 执行
+  - `split` 且 `prod.root` 完整 → PM 按 §1.2 执行 prod 取证
+  - `split` 但 `prod.root` 缺失，或 `unified` 却带 prod → 配置矛盾，向用户报错并提示修配置
 
 `split` 时 prod 路径取 `prod.root`；log/data 默认按 `<root>/log`、`<root>/data` 发现，可被 `prod.log` / `prod.data` 覆盖。
 
-topology 以启动时检测为准，会话中途改配置不生效。
+配置以启动时检测为准，会话中途改配置不生效。
 
 ### 6.3 巡检汇报
 
