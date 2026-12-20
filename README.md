@@ -56,7 +56,7 @@ script/init-project.sh <target-project-dir> [--prod <prod-root>] [--base-branch 
 
 ```bash
 mkdir -p <project-root>/.claude/agents
-cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio browser-reference.md <project-root>/.claude/agents/
+cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio <project-root>/.claude/agents/
 ```
 
 角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。历史执行记录仍兼容。`qa-static`、`qa-design-review`、`qa-ut` 和 `qa-e2e` 均已下线；已有项目更新部署时检查并移除对应旧角色文件，初始化脚本不自动删除项目自有文件。历史执行记录继续可读，但不能新增已下线角色的调度记录。Feature 流程已移除 POC；更新已有项目时手工删除 `.claude/agents/poc.md`，初始化脚本不自动删除项目文件。历史 POC 执行记录仍可读取，不能新增 POC 调度。
@@ -114,7 +114,7 @@ subagents 与配置统一放在 `.claude/agents/`（agent-factory 资产落点�
 
 ```bash
 mkdir -p <project>/.claude/agents
-cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
+cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio <project>/.claude/agents/
 ```
 
 状态目录、`.patrol/` 与 `.claude/` 由脚本写入 `.git/info/exclude`——**不碰 `.gitignore`**，工作流不以任何方式进仓。
@@ -163,20 +163,9 @@ pm() {
 
 ## 使用
 
-### 公共浏览器入口
+### 浏览器操作
 
-PM 与tester 优先使用 Playwright CLI，连接已有的有界面 Chrome。固定版本、Node.js 要求与安装命令统一见 [browser-reference.md](browser-reference.md) §0.2；核对实际 `playwright-cli --version`，不要混用旧 alpha 版本。连接已有 Chrome 无需另行下载浏览器。
-
-```bash
-playwright-cli --version
-playwright-cli -s=<本任务会话> attach --cdp=http://127.0.0.1:<CDP_PORT>
-```
-
-`<CDP_PORT>`、`<profile>` 按公共手册确定。attach 后在同一 CLI 会话核验身份，再创建业务测试页；常规操作用原生命令，多步骤流程与断言用同会话 `run-code`，确有必要才使用独立 SDK / runner。证据及时写到本轮目录，退出时清理本轮页面并 detach。具体规则与示例见公共手册 §0 / §1 / §2。
-
-部署时同步 PM、tester 与公共手册。使用者按 PM §3.3.3 / tester §4 主动迁移项目 `project-verification` 中本轮适用的旧浏览器方法，实际跑通后更新 Skill、依赖和示例并交接；部署脚本只复制工作流资产，不代替项目方法迁移。
-
-独立 Python SDK 确有必要时，额外安装 `python3 -m pip install -e '<agent-factory路径>[browser]'`，使用 `agent_factory.browser.BrowserSession` 核验该 SDK 会话。它是 SDK 的连接辅助，不是 Playwright CLI 的底层入口。
+浏览器操作由宿主安装的浏览器 skill 提供，本仓不附带手册。PM 调度 tester / qa-diagnosis 时在 prompt 里给出该 skill 的路径；agent 按 skill 建立通道后操作，只关自己开的页面。
 
 ### 查看进度
 
@@ -315,7 +304,6 @@ agent-workspace/
 | `design-reference.md` | PM 设计阶段按需参考手册 |
 | `spec-design.md` | PM 进入 spec design 阶段的流程：需求场景讨论 → 逐行编写 → 登记 FEATURE.yaml |
 | `spec-template.md` | 需求场景 spec 的三章模板，tester 在第 3 章回填验收结果 |
-| `browser-reference.md` | 浏览器通道操作手册，所有 agent 共用（检测通道 → 建立通道 → 证据） |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
 | `tester.md` | 按需求场景 spec 独立执行验收，在第 3 章回填验收结果与证据 |
 | `qa-diagnosis.md` | 按需执行 Issue 专项诊断或指定结论复核的 subagent 定义 |
