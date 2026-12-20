@@ -124,7 +124,7 @@ BACKGROUND_SUBFIELDS = {"pain_point", "benefit"}
               help="Read value from file")
 def set_field(feature_id: int, field: str, value: str | None,
               file_path: Path | None) -> None:
-    """Update FEATURE.yaml. 支持嵌套路径：background.pain_point
+    """Update FEATURE.yaml. 可写字段：user_input / source_issue / summary / background(.pain_point / .benefit) / spec / deploy；title 不可改。
 
     传值约定：多行长文本（user_input / background / spec 等）统一 `--file <path>` 传值——
     inline 传参在含引号 / $ / 反引号 / # 时 shell 转义不可靠，内容会静默截断或损坏；
@@ -397,7 +397,10 @@ def run_finish(feature_id: int, run_id: int, result: str,
 @click.argument("feature_id", type=int)
 @click.option("--format", "fmt", type=click.Choice(["markdown", "yaml", "json"]), default="markdown")
 def show(feature_id: int, fmt: str) -> None:
-    """Show feature details."""
+    """Show one feature: summary, background, scene registry (spec), deploy list, worktree and subagent runs.
+
+    markdown (default) renders the scene table with spec.md links; yaml / json dump the raw record.
+    """
     try:
         feature_dir = find_feature_dir(feature_id)
     except FileNotFoundError as exc:
@@ -656,7 +659,7 @@ def transition(feature_id: int, target: str) -> None:
 
     Cross-field checks:
     - exploring → designing: background.pain_point + benefit must be non-empty
-    - designing → approved: specs/ 下至少一个 spec.md，FEATURE.yaml 不重复维护；历史 YAML 格式保持兼容
+    - designing → approved: FEATURE.yaml spec 登记与 specs/<id>/spec.md 一一对应（至少一个）
     - approved → implementing: no extra check
     """
     try:

@@ -104,12 +104,26 @@
     - duration_s # subagent 返回的实测总耗时，非负整数秒；尚未返回或无法取得时为空，禁止估算
     - child_runs # 默认空列表；保留历史子任务记录，当前验收不新增
 
-### 3.2 Feature State
+### 3.2 Feature State 与管理
+
+Feature 的查看、管理与流转优先用 `agent-factory feature` 命令，必要时直接读写文件。
+
+#### 3.2.1 状态机
 
 draft → exploring → designing → approved → implementing → qa-reviewing → done
 qa-reviewing → implementing（tester fail 返修）→ qa-reviewing
 qa-reviewing → designing（重新进行需求开发，重走 approved 起的后续流程）
 任意非终态 → cancelled
+
+#### 3.2.2 命令
+
+| 操作 | 命令 |
+|---|---|
+| 查看 | `feature list` / `feature show <id>` |
+| 管理 | `feature new` / `feature set` / `feature delete` |
+| 流转 | `feature transition` |
+
+参数与校验规则见各命令 `--help`。
 
 ### 3.3 Feature Workflow
 
@@ -131,7 +145,7 @@ sequenceDiagram
     pm->>user: 按 §3.3.1 开展需求探索并展示实际结果
     user->>pm: 反馈并确认需求探索结论
     pm->>feat: 写入 summary 与 background，进入 designing
-    pm->>pm: 按 §3.3.2–§3.3.6 完成需求设计和验收设计
+    pm->>pm: 按 §3.3.2–§3.3.5 完成需求设计和验收设计
     pm->>user: 提交设计内容 review
     user->>pm: 确认设计
     pm->>feat: approved
@@ -234,7 +248,7 @@ Review 内容按照以下模板给出
   - `cli.md`：<命令 / 子命令 / 参数>
 - **改动**：一条只写一个改动点，写明动作与结果（如「新增 `POST /tasks/{id}/cancel` 端点」「删除 `Task.retry_count` 字段」），禁止「优化」「完善」「调整」这类无法定位与验证的表述；同一处含多个改动点时逐条列出
 
-#### 3.3.6 deploy 清单要求
+#### 3.3.5 deploy 清单要求
 
 `deploy` 承载「代码合入后、线上生效前需要人工完成的操作」——改 prod 配置、迁移数据、升级依赖、补执行脚本等。缺了它，feature 能 done，线上却跑不对。
 
@@ -532,7 +546,7 @@ sequenceDiagram
 
 subagent 一切代码操作限定在 PM 指定的 Workspace 内；读写文件使用绝对路径，git 命令使用 `git -C <Workspace>`。涉及状态文件时，PM 在 prompt 中显式给出其主仓路径。
 
-Feature / Issue 状态流转与字段写入由 PM 通过 `agent-factory` CLI 执行；subagent 不自行 transition，不修改 FEATURE.yaml / ISSUE.yaml。Lint 按 §5.7 直接维护文件：patrol-py-lint 只创建新草稿和 draft 索引，既有方案修订和状态流转由 PM 负责，developer 只读任务与扫描。试验版没有 Lint CLI，不调用 Feature CLI 代替。
+Feature / Issue 的查看、管理与流转由 PM 按 §3.2 / §4 执行；subagent 不自行 transition，不修改 FEATURE.yaml / ISSUE.yaml。Lint 按 §5.7 直接维护文件：patrol-py-lint 只创建新草稿和 draft 索引，既有方案修订和状态流转由 PM 负责，developer 只读任务与扫描。试验版没有 Lint CLI，不调用 Feature CLI 代替。
 
 生产取证统一由 PM 执行，所有 subagent 不直接访问项目 prod。PM 在调度 prompt 中明确此边界，并提供本地数据或证据的位置与用途；需要补充生产信息时，由 subagent 返回所需对象、字段或日志范围，PM 收集后再提供。
 
@@ -872,7 +886,7 @@ topology 以启动时检测为准，会话中途改配置不生效。
 初始化检测确认已初始化后执行（刚完成初始化的跳过）：
 
 1. `git pull`（失败提示用户后继续——本地状态记录照样可读）
-2. 读 `.features/index.yaml`、`.issues/index.yaml` 和 `.lints/index.yaml`；缺失按空处理
+2. Feature / Issue 按 §3.2 用 CLI 取各状态清单；Lint 读 `.lints/index.yaml`，缺失按空处理
 3. worktree 对照：Feature 使用 `agent-factory worktree list`；Lint 用 `git worktree list` 与索引目录对照，按 §5.7 恢复和收尾（合法 Lint 工作区不判为孤儿 Feature）
 4. 汇报：
    - open issue 待审核数
