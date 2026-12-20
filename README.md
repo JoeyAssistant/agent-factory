@@ -234,7 +234,6 @@ project-root/
           spec.md            ← 本需求场景 spec；第 3 章由 tester 回填验收结果
           screenshots/       ← 用户确认的设计截图（需要时）
           evidence/          ← 验收证据：截图、录屏、日志
-      workflow-issues/        ← 工作流优化项，一项一文件（字段复用 ISSUE.yaml）
         <NNN>-<slug>.yaml
   .issues/
     index.yaml
@@ -302,6 +301,7 @@ agent-workspace/
 | `glossary.md` | 工作流通用术语的唯一定义；所有 Agent 的提示词、输出、文档以此为准 |
 | `development.md` | 项目部署规范：配置文件、部署脚本、部署指导文档三样东西的位置、格式与要求 |
 | `design-reference.md` | PM 设计阶段按需参考手册 |
+| `workflow-evolution.md` | 工作流演进机制（优化项记录 → 巡检聚簇 → 提示词改法）。**暂不部署**，PM 不引用 |
 | `spec-design.md` | PM 进入 spec design 阶段的流程：需求场景讨论 → 逐行编写 → 登记 FEATURE.yaml |
 | `spec-template.md` | 需求场景 spec 的三章模板，tester 在第 3 章回填验收结果 |
 | `developer.md` | Developer subagent 定义，负责非前端代码实现与修复 |
