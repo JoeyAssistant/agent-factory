@@ -5,7 +5,7 @@ feature 绑定的 git worktree 生命周期管理。
 ## 约定
 
 - 一 feature ↔ 一分支 ↔ 一 worktree，同名同源
-- 目录：`.features/<NNN>-<slug>/worktree`（随 feature 目录；`.features/` 整体入 .gitignore）
+- 目录：`.features/<NNN>-<slug>/worktree`（随 feature 目录；`.features/` 不入库，init 脚本写入 `.git/info/exclude`）
 - 历史记录可能指向旧位置 `.worktrees/feat-<NNN>-<slug>`；`list` / `remove` 读记录中的 `path`，不迁移，按原路径操作
 - 分支：`feature/<NNN>-<slug>`
 - 绑定记录写在 FEATURE.yaml 的 `worktree` field（name/branch/path/base，相对路径），由 CLI 自动写入/清除。`base` 是创建时确认的**基线分支**（worktree 从它分出）

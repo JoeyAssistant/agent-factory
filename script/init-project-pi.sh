@@ -52,9 +52,11 @@ fi
 
 # 2. 目录结构（feature worktree 位于 .features/<NNN>-<slug>/worktree，不再有独立 .worktrees/）
 mkdir -p .features .issues .lints .pi/agents
-for entry in .patrol/; do
+# 2.1 本地排除（.git/info/exclude，不碰 .gitignore——工作流不以任何方式进仓）
+mkdir -p .git/info
+for entry in .features/ .issues/ .lints/ .patrol/ .pi/; do
   mkdir -p "${entry%/}"
-  grep -qx "$entry" .gitignore 2>/dev/null || { echo "$entry" >> .gitignore; echo "==> .gitignore 已追加 $entry"; }
+  grep -qxF "$entry" .git/info/exclude 2>/dev/null || { echo "$entry" >> .git/info/exclude; echo "==> .git/info/exclude 已追加 $entry"; }
 done
 
 # 3. 角色文件（路径术语按 pi 宿主替换；tools 行如有则替换为 Pi 工具集，model 由宿主决定）

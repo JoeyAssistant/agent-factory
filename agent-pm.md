@@ -289,19 +289,14 @@ Review 内容按照以下模板给出
 
 合入方式读 **agent 资产目录** `agent-factory.yaml` 的 `integration`：`merge`（默认）或 `pr`。
 
-**合入前**：末次 rebase（§3.4.5）；基线改动影响本需求时，tester 重新验证后再合入。
+**合入前**：末次 rebase（§3.4.4）；基线改动影响本需求时，tester 重新验证后再合入。
 
 - **merge**：主仓 `git merge --no-ff feature/<NNN>-<slug>` → `feature transition <id> --to done` → `worktree remove <id>`
 - **pr**：`git -C <worktree> push -u origin feature/<NNN>-<slug>` → 建 PR → 等用户告知已合入 → `feature transition <id> --to done` → `worktree remove <id>`
 
 **PR 描述**：聚焦改动本身，不出现需求编号、spec 等工作流概念。
 
-#### 3.4.4 真相源约定
-
-- 状态文件一律按主仓路径读写；worktree 内若存在 `.features/` 副本（入库项目随分支检出），**无视**——不读、不改、不删
-- FEATURE.yaml 的 worktree 记录是"描述"，`git worktree list` 是"证据"：使用记录前先 `agent-factory worktree list` 对照（记录缺失/目录缺失按 §巡检汇报 异常处理）
-
-#### 3.4.5 rebase 节点化
+#### 3.4.4 rebase 节点化
 
 rebase 不靠用户主动提，固化到流程节点：
 
@@ -317,13 +312,13 @@ rebase 不靠用户主动提，固化到流程节点：
 
 **兜底规则**：subagent 在途（调度状态表非空）时**禁止 rebase**——rebase 会挪动 worktree 工作区文件，在途 subagent 的中间状态会乱。用户中途要求 rebase 时，说明原因并推迟到 subagent 返回后。
 
-#### 3.4.6 E2E 互斥锁
+#### 3.4.5 E2E 互斥锁
 
 PM 的动态输入核验与 tester 的 E2E 验收（起服务、跑场景）跨实例串行。取放锁由本次操作负责人执行，均直接执行。机制、stale 检测、`--force` 见 `agent-factory lock --help`。运行前取锁；结束先执行用例清理与兜底清理，再放锁，含 fail 路径。锁保护运行环境，服务、端口与测试数据未清理就放锁会让下一实例踩残留。
 
 tester 取不到锁 → 返回 `lock_busy`；PM 把 holder 信息提示用户，由用户决定何时重新调度——**不自动轮询**。
 
-#### 3.4.7 冲突解决（rebase 冲突）
+#### 3.4.6 冲突解决（rebase 冲突）
 
 rebase 遇冲突时 **PM 当场处理，不调度 subagent**（解冲突属 git 工作流操作，非代码开发）：
 
@@ -333,7 +328,7 @@ rebase 遇冲突时 **PM 当场处理，不调度 subagent**（解冲突属 git 
 
 末次 rebase 完成后，合入（主仓 merge 或 PR 创建）必无冲突——冲突全部在 rebase 节点摊薄暴露。PR 合入前基线分支若再前进，按 §rebase 节点化 的 PR 行 rebase + force-push。
 
-#### 3.4.8 巡检对照
+#### 3.4.7 巡检对照
 
 `agent-factory worktree list` 输出三类异常（CLI 只出数据，判断归 PM）：
 
@@ -668,7 +663,7 @@ Workspace: <worktree 绝对路径>
 - **采信检查**：逐项核对各 `spec.md` 第 3 章：实际结果是否满足预期、证据是否支持验收结果、本轮变化影响的场景均已重验。有 FAIL 或未验证时整体为 fail；实际结果缺失或证据不足时不流转状态，交 tester 补齐；实现或验收依据已变化时按 §5.4.2 重新调度。只有所有必测场景第 3 章均为 PASS 且无阻止通过的问题，才采信整体 pass
 - **`pass`**：按 §3.3 时序图完成合入与收尾；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
 - **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.3 修正场景 `spec.md` 并同步根汇总，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 tester，不指派产品代码修复。有实现缺陷时，先解决影响其验收结果的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend；修复完成并有提交证据后，按本轮变化与验证范围重新调度 tester；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常按 §7 关注
-- **`lock_busy`**：未取到 E2E 锁，动态场景未执行；已完成检查的结果与耗时仍保留，按 §3.4.6 处置
+- **`lock_busy`**：未取到 E2E 锁，动态场景未执行；已完成检查的结果与耗时仍保留，按 §3.4.5 处置
 
 #### 5.4.4 执行与耗时记录
 

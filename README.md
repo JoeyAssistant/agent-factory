@@ -117,11 +117,7 @@ mkdir -p <project>/.claude/agents
 cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio browser-reference.md <project>/.claude/agents/
 ```
 
-状态目录与（如被跟踪的）`.claude/` 加入本地排除——**不写 .gitignore**（.gitignore 本身进仓，暴露痕迹）：
-
-```bash
-printf '.features/\n.issues/\n.lints/\n.claude/\n' >> <project>/.git/info/exclude
-```
+状态目录、`.patrol/` 与 `.claude/` 由脚本写入 `.git/info/exclude`——**不碰 `.gitignore`**，工作流不以任何方式进仓。
 
 ### 2. 环境配置
 

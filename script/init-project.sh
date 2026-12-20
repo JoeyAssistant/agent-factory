@@ -66,12 +66,12 @@ fi
 # 2. 目录结构（feature worktree 位于 .features/<NNN>-<slug>/worktree，不再有独立 .worktrees/）
 mkdir -p .features .issues .lints .claude/agents
 
-# 2.1 .gitignore 追加 .patrol/（patrol 巡检报告目录，过程性产物不入库）
-mkdir -p .patrol
-if ! grep -qx '.patrol/' .gitignore 2>/dev/null; then
-  echo '.patrol/' >> .gitignore
-  echo "==> .gitignore 已追加 .patrol/"
-fi
+# 2.1 本地排除（.git/info/exclude，不碰 .gitignore——工作流不以任何方式进仓）
+mkdir -p .git/info
+for entry in .features/ .issues/ .lints/ .patrol/ .claude/; do
+  mkdir -p "${entry%/}"
+  grep -qxF "$entry" .git/info/exclude 2>/dev/null || { echo "$entry" >> .git/info/exclude; echo "==> .git/info/exclude 已追加 $entry"; }
+done
 
 # 3. subagents（路径术语按 claude 宿主替换）
 python3 "$SCRIPT_DIR/script/render-prompt.py" claude --agents .claude/agents
@@ -124,7 +124,7 @@ echo "  .claude/agents/agent-pm.md   PM system prompt"
 echo "  .claude/agents/{design-reference.md,agent-architecture.drawio}   PM 设计参考"
 echo "  .claude/agents/browser-reference.md   浏览器通道手册（所有 agent 共用）"
 echo "  .features/ .issues/ .lints/   状态目录（feature worktree 位于 .features/<NNN>-<slug>/worktree）"
-echo "  .patrol/   patrol 巡检报告目录（已入 .gitignore）"
+echo "  上述目录均已加入 .git/info/exclude（不进仓）"
 [[ -n "$PROD_ROOT" ]] && echo "  .claude/agents/agent-factory.yaml   topology: split"
 echo ""
 echo "启动 PM（别名自选）："
