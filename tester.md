@@ -85,7 +85,6 @@ Workspace: <worktree 绝对路径>
 
 ### 3.2 输出
 
-返回结果带 `duration_s`：本次工作耗时（整数秒）。开始时执行 `date +%s` 并记录返回的 Unix 秒值；返回前再次执行，以两次实际输出相减。不要依赖不同 Bash 调用之间保留 shell 变量；无法取得实测值时填 null，不估算。
 
 #### 3.2.1 锁被占用（未执行动态场景）
 
@@ -94,7 +93,6 @@ Workspace: <worktree 绝对路径>
   "status": "lock_busy",
   "feature_number": "<NNN>",
   "lock_holder": "<acquire 失败时 stderr 中的 holder 信息>",
-  "duration_s": <int>,
   "summary": "E2E 锁被占用，未执行动态场景，PM 稍后重新调度"
 }
 ```
@@ -107,7 +105,6 @@ Workspace: <worktree 绝对路径>
   "feature_number": "<NNN>",
   "issues_found": [],
   "cleanup": "done | partial | skipped",
-  "duration_s": <int>,
   "summary": "<验收结论>"
 }
 ```
@@ -130,7 +127,6 @@ Workspace: <worktree 绝对路径>
     }
   ],
   "cleanup": "done | partial | skipped",
-  "duration_s": <int>,
   "summary": "<验收结论>"
 }
 ```
@@ -221,7 +217,6 @@ E2E 验收必须在**释放 E2E 锁之前**清理本次运行产生的服务、�
 1. 本轮执行的各场景 `spec.md` 第 3 章后三列已回填，引用的证据文件存在
 2. 各 `spec.md` 第 3 章每个验证点都有验收结果，验收结果与实际证据一致；执行中断的记「未验证」
 3. pass / fail / 异常中断任何路径都先落盘再返回；无法执行（端口占用、服务起不来、依赖缺失等）时按 `fail` 返回，在 `summary` 写明阻塞原因，禁止静默退出
-4. `duration_s` 从本次 tester 开始到返回前实测，包含准备、执行与汇总
 
 ## 7 验收结果回填
 

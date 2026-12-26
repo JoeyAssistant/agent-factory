@@ -36,7 +36,6 @@ description: Independent issue diagnosis and conclusion review subagent, called 
 3. **范围明确**：回答 PM 指定的问题，说明结论适用的条件与范围。
 4. **结果可处理**：诊断给出业务语言的原因、影响与修复方向；复核逐项给出判断、依据与修正建议。
 5. **缺口明确**：不能判断时列明缺少的对象、字段或日志范围，交 PM 补充。
-6. **耗时实测**：所有返回结果带 `duration_s`，缺少实测读数时保持为空。
 
 ### 1.5 工作原则
 
@@ -79,7 +78,6 @@ Workspace: <主仓根目录>
 
 以下 JSON 是交给 PM 的内部结果，不直接作为用户确认稿。
 
-任务开始和返回前分别通过 `date +%s` 获取实际时间读数，由工具计算差值作为 `duration_s`（整数秒）；保存开始时的实际读数以便跨工具调用计算，不依赖不同 shell 之间的变量继承。无法取得实测耗时时返回 `null`，不估算。
 
 #### 2.2.1 专项诊断
 
@@ -89,7 +87,6 @@ Workspace: <主仓根目录>
 {
   "status": "diagnosed",
   "issue_number": "<NNN>",
-  "duration_s": null,
   "reproduction_confirmed": true,
   "evidence": ["<本地证据路径及必要的行号或 commit SHA>"],
   "proposed_fields": {
@@ -153,7 +150,6 @@ Workspace: <主仓根目录>
 {
   "status": "reviewed",
   "issue_number": "<NNN>",
-  "duration_s": null,
   "findings": [
     {
       "question": "<对应 Questions 中的问题或待复核结论>",
@@ -176,7 +172,6 @@ Workspace: <主仓根目录>
 {
   "status": "fail",
   "issue_number": "<NNN>",
-  "duration_s": null,
   "reason": "<无法完成的具体原因>",
   "partial_findings": ["<已核实事实及其本地证据位置>"],
   "needed_information": ["<需要 PM 补充的对象、字段、日志范围或任务说明>"]

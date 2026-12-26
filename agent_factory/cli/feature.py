@@ -6,9 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import get_args
 
 import click
 import yaml
@@ -22,7 +20,7 @@ from agent_factory.cli.worktree import WORKTREE_SUBDIR
 from agent_factory.schema import Feature, FeatureIndex, FeatureIndexItem
 from agent_factory.schema.enums import Priority
 from agent_factory.schema.feature import (
-    FeatureStatus, FeatureSubagent, QaCheckRun, QaMode, SceneSpec, SubagentResult,
+    FeatureStatus, SceneSpec,
 )
 
 
@@ -278,126 +276,11 @@ def _set_deploy(feature_id: int, file_path: Path) -> None:
     _save(feature_id, path, data)
 
 
-@feature_group.group("run")
-def run_group() -> None:
-    """创建和补全 subagent 调度记录（唯一数据源：FEATURE.yaml）。"""
-
-
-def _load_run_feature(feature_id: int) -> tuple[Path, Feature]:
-    path, data = _load_feature(feature_id)
-    try:
-        return path, Feature.model_validate(data)
-    except ValidationError as exc:
-        click.echo(format_error("ValidationError", str(exc), str(path)), err=True)
-        sys.exit(1)
-
-
-@run_group.command("start")
-@click.argument("feature_id", type=int)
-@click.option("--agent", required=True, type=click.Choice(get_args(FeatureSubagent)))
-@click.option("--task", required=True, help="本次任务描述，如首次实现、修复 tester 问题")
-@click.option("--qa-mode", type=click.Choice(get_args(QaMode)), default=None,
-              help="正式 tester 验收标记 acceptance")
-def run_start(feature_id: int, agent: str, task: str, qa_mode: str | None = None) -> None:
-    """调度前创建记录，自动分配 id 和 UTC 调度时间，输出该记录 JSON。
-
-    result / duration_s 初始为空。重试调度需新建记录；创建命令结果不明时，
-    先 feature show 核对是否已写入，避免重复创建。
-    """
-    path, feature = _load_run_feature(feature_id)
-    data = feature.model_dump(mode="json")
-    record = {
-        "id": max((run.id for run in feature.subagent_runs), default=0) + 1,
-        "agent": agent,
-        "task": task,
-        "dispatched_at": datetime.now(timezone.utc).isoformat(),
-        "result": None,
-        "duration_s": None,
-    }
-    if qa_mode is not None:
-        record["qa_mode"] = qa_mode
-    data["subagent_runs"].append(record)
-    _save(feature_id, path, data, quiet=True)
-    click.echo(json.dumps(record, ensure_ascii=False))
-
-
-@run_group.command("finish")
-@click.argument("feature_id", type=int)
-@click.argument("run_id", type=click.IntRange(min=1))
-@click.option("--result", required=True, type=click.Choice(get_args(SubagentResult)))
-@click.option("--duration-s", type=click.IntRange(min=0), default=None,
-              help="subagent 返回的实际整数秒耗时；未知时省略，不估算")
-@click.option("--child-runs-file", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-              default=None, help="兼容补全已有验收子任务记录的 JSON 列表；不接受新增子任务")
-def run_finish(feature_id: int, run_id: int, result: str,
-               duration_s: int | None, child_runs_file: Path | None = None) -> None:
-    """按执行编号补全记录，输出该记录 JSON；重复处理同一结果不会重复计数。
-
-    已记录结果不得改为另一结果，已知耗时不得覆盖或清空；
-    同一结果的未知耗时可以补全。冲突 exit 3，执行编号不存在 exit 2。
-    """
-    path, feature = _load_run_feature(feature_id)
-    run = next((run for run in feature.subagent_runs if run.id == run_id), None)
-    if run is None:
-        click.echo(format_error("NotFound", f"Feature {feature_id} run {run_id} 不存在", str(path)), err=True)
-        sys.exit(2)
-    if run.result is not None and (
-        run.result != result or (
-            duration_s is not None and run.duration_s is not None
-            and duration_s != run.duration_s
-        )
-    ):
-        click.echo(format_error("StateViolation",
-            f"run {run_id} 已记录结果或耗时，与本次输入冲突", str(path)), err=True)
-        sys.exit(3)
-
-    data = feature.model_dump(mode="json")
-    record = next(record for record in data["subagent_runs"] if record["id"] == run_id)
-    record["result"] = result
-    if duration_s is not None:
-        record["duration_s"] = duration_s
-    if child_runs_file is not None:
-        try:
-            incoming = json.loads(child_runs_file.read_text())
-            if not isinstance(incoming, list):
-                raise ValueError("child-runs-file must contain a JSON list")
-            children = [QaCheckRun.model_validate(item) for item in incoming]
-            ids = [child.id for child in children]
-            if len(ids) != len(set(ids)):
-                raise ValueError("duplicate child run ids in child-runs-file")
-        except (OSError, UnicodeError, ValueError) as exc:
-            click.echo(format_error("ValidationError", str(exc), str(child_runs_file)), err=True)
-            sys.exit(1)
-        by_id = {child.id: child.model_dump(mode="json") for child in run.child_runs}
-        for child in children:
-            new = child.model_dump(mode="json")
-            old = by_id.get(child.id)
-            if old is None:
-                click.echo(format_error("ValidationError",
-                    f"子任务角色 {child.agent} 已下线，不能新增执行记录", str(child_runs_file)), err=True)
-                sys.exit(1)
-            if old is not None:
-                conflict = any(old[key] != new[key] for key in ("agent", "task", "dispatched_at"))
-                for key in ("task_id", "result", "duration_s"):
-                    if old[key] is not None:
-                        conflict |= new[key] is not None and new[key] != old[key]
-                        new[key] = old[key]
-                if conflict:
-                    click.echo(format_error("StateViolation",
-                        f"child run {child.id} 已记录信息与本次输入冲突", str(path)), err=True)
-                    sys.exit(3)
-            by_id[child.id] = new
-        record["child_runs"] = [by_id[key] for key in sorted(by_id)]
-    if record != run.model_dump(mode="json"):
-        _save(feature_id, path, data, quiet=True)
-    click.echo(json.dumps(record, ensure_ascii=False))
-
-
 @feature_group.command("show")
 @click.argument("feature_id", type=int)
 @click.option("--format", "fmt", type=click.Choice(["markdown", "yaml", "json"]), default="markdown")
 def show(feature_id: int, fmt: str) -> None:
-    """Show one feature: summary, background, scene registry (spec), deploy list, worktree and subagent runs.
+    """Show one feature: summary, background, scene registry (spec), deploy list and worktree.
 
     markdown (default) renders the scene table with spec.md links; yaml / json dump the raw record.
     """
@@ -474,67 +357,7 @@ def _render_feature_markdown(feature: Feature, directory: Path | None = None) ->
         for i, item in enumerate(feature.deploy, 1):
             lines.append(f"{i}. {item}")
         lines.append("")
-    if feature.subagent_runs:
-        lines += _render_subagent_runs(feature)
     return "\n".join(lines)
-
-
-def _render_subagent_runs(feature: Feature) -> list[str]:
-    lines = [
-        "## Subagent Runs", "",
-        "| ID | AGENT | 工作类型 | TASK | DISPATCHED (UTC) | RESULT | DURATION (s) |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    by_agent: dict[str, list] = {}
-    for run in feature.subagent_runs:
-        task = run.task.replace("|", "\\|").replace("\n", " ")
-        stamp = run.dispatched_at.strftime("%Y-%m-%d %H:%M:%S")
-        result = run.result or "进行中 / 待核实"
-        duration = str(run.duration_s) if run.duration_s is not None else "未知"
-        mode = ("历史设计评审（已移除）" if run.is_e2e_design_review else
-                "Feature 验收" if run.qa_mode == "acceptance" else
-                "未标记（存量）" if run.agent in ("tester", "qa") else "N/A")
-        lines.append(f"| {run.id} | {run.agent} | {mode} | {task} | {stamp} | {result} | {duration} |")
-        by_agent.setdefault(run.agent, []).append(run)
-    lines += [
-        "", "### 耗时汇总", "",
-        "| AGENT | 调用次数 | 已知耗时次数 | 未知耗时次数 | 累计耗时 (s) | 平均耗时 (s) | fail 次数 |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for agent, runs in by_agent.items():
-        known = [run.duration_s for run in runs if run.duration_s is not None]
-        total = sum(known)
-        average = f"{total / len(known):.1f}" if known else "未知"
-        failures = sum(run.result == "fail" for run in runs)
-        lines.append(f"| {agent} | {len(runs)} | {len(known)} | {len(runs) - len(known)} | {total} | {average} | {failures} |")
-    lines += ["", "累计与平均仅统计已知耗时；并行任务累计耗时不等于用户等待时间。", ""]
-    children = [(run.id, child) for run in feature.subagent_runs for child in run.child_runs]
-    if children:
-        lines += [
-            "### tester 子任务", "",
-            "| tester RUN | CHILD ID | AGENT | TASK ID | TASK | RESULT | DURATION (s) |",
-            "|---|---|---|---|---|---|---|",
-        ]
-        child_groups: dict[str, list] = {}
-        for parent_id, child in children:
-            task = child.task.replace("|", "\\|").replace("\n", " ")
-            task_id = (child.task_id or "未知").replace("|", "\\|").replace("\n", " ")
-            duration = str(child.duration_s) if child.duration_s is not None else "未知"
-            lines.append(f"| {parent_id} | {child.id} | {child.agent} | {task_id} | {task} | {child.result or '进行中 / 待核实'} | {duration} |")
-            child_groups.setdefault(child.agent, []).append(child)
-        lines += [
-            "", "### tester 子任务耗时汇总", "",
-            "| AGENT | 调用次数 | 已知耗时次数 | 未知耗时次数 | 累计耗时 (s) | 平均耗时 (s) | fail 次数 |",
-            "|---|---|---|---|---|---|---|",
-        ]
-        for agent, runs in child_groups.items():
-            known = [run.duration_s for run in runs if run.duration_s is not None]
-            total = sum(known)
-            average = f"{total / len(known):.1f}" if known else "未知"
-            failures = sum(run.result == "fail" for run in runs)
-            lines.append(f"| {agent} | {len(runs)} | {len(known)} | {len(runs) - len(known)} | {total} | {average} | {failures} |")
-        lines += ["", "子任务单独统计，不加到父 tester 耗时；父 tester 耗时是本轮实际经过时间。", ""]
-    return lines
 
 
 @feature_group.command("list")

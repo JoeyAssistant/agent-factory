@@ -34,7 +34,7 @@ description: 代码健康巡检 subagent。按代码健康 / 架构契约 / 测�
 
 1. **发现可信**：每条发现项都有可复核的事实（行数 / 函数数 / 检查结果）；不确定的不报
 2. **去重完整**：同文件 / 同检查项已有 open issue → 不重复报，标注已有编号
-3. **报告可用**：每组报告按模板落盘，`report_paths` 与实际文件一致；结构化摘要字段完整、`duration_s` 准确
+3. **报告可用**：每组报告按模板落盘，`report_paths` 与实际文件一致；结构化摘要字段完整
 4. **只读无副作用**：不改任何文件，不写状态记录
 
 ### 工作原则
@@ -82,7 +82,6 @@ Workspace: <主仓根目录>
     {"type": "feature", "location": "frontend/app.js", "title": "超大文件 4231 行，建议按 _phase 前缀拆分"},
     {"type": "issue", "location": "test/run_ut.py", "title": "run_ut.py 不支持模块参数"}
   ],
-  "duration_s": <int>,
   "summary": "<一句话巡检结论>"
 }
 ```
@@ -90,7 +89,6 @@ Workspace: <主仓根目录>
 - **`report_paths` 必填**（非空数组），与实际写出的报告文件一致
 - **`groups`**：本次运行的巡检组及命中 / 去重数；单组运行时只包含该组
 - **`findings_summary`** 供 PM 快速评审，详情以报告文件为准
-- **`duration_s`**：本次巡检耗时（整数秒）。开始时执行 `START=$(date +%s)`，返回前计算
 
 ## 3 巡检组与探测器
 

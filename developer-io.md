@@ -84,13 +84,12 @@ Ruff Config: <项目 Ruff 配置绝对路径>
 | `status` | `complete` 表示本次开发任务完成，`fail` 表示未完成；后续复核、验收和 PR 由【PM】推进 |
 | `feature_number` / `lint_number` | 按任务类型返回对应编号，只填写其中一个 |
 | `summary` | 完成时说明本次完成范围及联动影响（涉及前端时列出接口、字段与影响）；失败时说明已完成的进度及涉及文件 |
-| `duration_s` | 本次执行实测总耗时，整数秒，不由模型估算；包含并行子任务等待，不累加并行子任务耗时 |
 | `reason` | 失败原因及所需操作；完成时为 JSON `null` |
 | `commit_sha` | 完成时必填的本次任务提交；每次任务一个 commit，失败时不返回此字段 |
 | `static_check` | 完成时记录配置、范围、命令、实际退出码、结论与原始输出。没有适用检查时填写 `N/A` 和原因。失败时通过 reason 或 summary 说明 |
 | `suggested_status` | 完成时固定为 JSON `null`，状态流转由【PM】处理；失败时不返回此字段 |
 
-本次任务全部完成并有提交证据后，返回 `complete`。以下示例中的 `duration_s` 需替换为实测值：
+本次任务全部完成并有提交证据后，返回 `complete`。示例：
 
 ```json
 {
@@ -100,7 +99,6 @@ Ruff Config: <项目 Ruff 配置绝对路径>
   "suggested_status": null,
   "summary": "<本次完成范围及联动影响>",
   "static_check": "<静态检查结果>",
-  "duration_s": 0,
   "reason": null
 }
 ```
@@ -112,7 +110,6 @@ Ruff Config: <项目 Ruff 配置绝对路径>
   "status": "fail",
   "feature_number": "<NNN>",
   "summary": "<已完成的进度及涉及文件>",
-  "duration_s": 0,
   "reason": "<失败原因及所需操作>"
 }
 ```
@@ -121,4 +118,4 @@ Ruff Config: <项目 Ruff 配置绝对路径>
 
 Lint 结果复用上述格式，将 `feature_number` 替换为 `lint_number`；`complete` 表示整改与自检完成，不表示 PR 已合入或任务已 done。
 
-并行子任务向主【developer】返回状态、改动文件、验证结果、实测耗时及阻塞信息；不要求 `commit_sha`。主【developer】负责汇总、验证与统一提交，再按上述 JSON 格式向【PM】交付。
+并行子任务向主【developer】返回状态、改动文件、验证结果及阻塞信息；不要求 `commit_sha`。主【developer】负责汇总、验证与统一提交，再按上述 JSON 格式向【PM】交付。

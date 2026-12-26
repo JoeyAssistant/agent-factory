@@ -21,6 +21,22 @@ def migrate_legacy_desc(data: Any) -> Any:
     return data
 
 
+def migrate_legacy_feature(data: Any) -> Any:
+    """Migrate historical FEATURE.yaml field layouts to the current model.
+
+    - `desc` → `user_input`
+    - `subagent_runs` 丢弃（调度记录功能已下线；历史文件仍带该键，extra="forbid" 会拒绝）
+
+    Reads accept both layouts; writes always emit the current one.
+    """
+    data = migrate_legacy_desc(data)
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    data.pop("subagent_runs", None)
+    return data
+
+
 def migrate_legacy_issue(data: Any) -> Any:
     """Migrate historical ISSUE.yaml field layouts to the current model.
 

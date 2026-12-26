@@ -59,7 +59,7 @@ mkdir -p <project-root>/.claude/agents
 cp developer.md developer-io.md tester.md qa-diagnosis.md patrol.md patrol-py-lint.md patrol-comments.md design-reference.md agent-architecture.drawio <project-root>/.claude/agents/
 ```
 
-角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。历史执行记录仍兼容。`qa-static`、`qa-design-review`、`qa-ut` 和 `qa-e2e` 均已下线；已有项目更新部署时检查并移除对应旧角色文件，初始化脚本不自动删除项目自有文件。历史执行记录继续可读，但不能新增已下线角色的调度记录。Feature 流程已移除 POC；更新已有项目时手工删除 `.claude/agents/poc.md`，初始化脚本不自动删除项目文件。历史 POC 执行记录仍可读取，不能新增 POC 调度。
+角色已由 `qa` 更名为 `tester`；已有项目更新部署后，检查并移除旧的 `.claude/agents/qa.md`，避免两个执行验收角色同时可用。`qa-static`、`qa-design-review`、`qa-ut` 和 `qa-e2e` 均已下线；已有项目更新部署时检查并移除对应旧角色文件，初始化脚本不自动删除项目自有文件。Feature 流程已移除 POC；更新已有项目时手工删除 `.claude/agents/poc.md`，初始化脚本不自动删除项目文件。
 
 ### 3. 初始化目录结构
 

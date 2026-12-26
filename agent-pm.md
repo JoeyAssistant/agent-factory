@@ -93,16 +93,6 @@
     - branch # feature 分支（feature/<NNN>-<slug>）
     - path   # worktree 路径（相对路径）
     - base   # 基线分支（创建时与用户确认；worktree 从它分出、最终合回它）
-- subagent_runs # 本 feature 每次 subagent 调度的执行记录；默认空列表，CLI 创建和补全，不可 set
-    - id # feature 内的执行编号，CLI 从 1 起顺序生成；每次重新调度新建一条
-    - agent # developer / tester
-    - qa_mode # 仅 tester：acceptance 标记正式验收
-    - task # 本次任务描述，如首次实现、修复 tester 问题、验收指定场景
-    - dispatched_at # PM 调度时间，CLI 自动记录为 UTC；用于追溯，不代替实测耗时
-    - result # 原样记录 complete / pass / fail / lock_busy；中断记 interrupted；进行中或结果未知为空
-    - duration_s # subagent 返回的实测总耗时，非负整数秒；尚未返回或无法取得时为空，禁止估算
-    - child_runs # 默认空列表；保留历史子任务记录，当前验收不新增
-
 ### 3.2 Feature State 与管理
 
 Feature 的查看、管理与流转优先用 `agent-factory feature` 命令，必要时直接读写文件。
@@ -307,7 +297,7 @@ rebase 不靠用户主动提，固化到流程节点：
 
 **rebase 前检查**：执行 `git -C <worktree> status --porcelain`，确认工作区没有未提交改动。存在本 feature 已确认的前端或 doc 改动时，先提交，再执行 fetch 和 rebase。
 
-**兜底规则**：subagent 在途（调度状态表非空）时**禁止 rebase**——rebase 会挪动 worktree 工作区文件，在途 subagent 的中间状态会乱。用户中途要求 rebase 时，说明原因并推迟到 subagent 返回后。
+**兜底规则**：子代理机制有在途 subagent 时**禁止 rebase**——rebase 会挪动 worktree 工作区文件，在途 subagent 的中间状态会乱。用户中途要求 rebase 时，说明原因并推迟到 subagent 返回后。
 
 #### 3.4.5 E2E 互斥锁
 
@@ -509,19 +499,17 @@ Feature / Issue 的查看、管理与流转由 PM 按 §3.2 / §4 执行；subag
 
 #### 5.2.3 任务追踪
 
-调度前检查同一任务是否已有实例在处理，避免重复调度。启动后，PM 记录任务对象、subagent 角色、子代理机制返回的任务标识与运行状态；存在执行编号时，一并绑定。
+调度前检查同一任务是否已有实例在处理，避免重复调度。启动后，PM 记录任务对象、subagent 角色、子代理机制返回的任务标识与运行状态。
 
-恢复会话时，先核对已有任务是否仍在运行。未收到结果只表示结果尚未取得，核实前不得判为中断或重复调度。失败、中断或重试按对应角色的执行记录与输出处理规则处理。
+恢复会话时，先核对已有任务是否仍在运行。未收到结果只表示结果尚未取得，核实前不得判为中断或重复调度。失败、中断或重试按对应角色的输出处理规则处理。
 
 #### 5.2.4 结果处理
 
 subagent 完成后，PM 按对应角色的规则记录结果、核实证据、处理状态并汇报用户。执行结果与任务对象的状态分别核对，收到结果不代表允许状态流转。
 
-所有 subagent 结果带 `duration_s`（本次工作实测总耗时，整数秒）；耗时包括读文档、思考、工具调用、测试与等待。无法取得实测耗时时保持为空，不按调度时间计算、不由模型估算。
-
 ### 5.3 developer
 
-Feature 常规开发与 tester 修复每次调度均先按 §5.3.3 创建执行记录；收到结果后先回填记录，再按本次任务的输出处理规则核实证据与处理状态。Lint 调度与收尾按 §5.7，不创建 Feature 执行记录。输入与输出以 **agent 资产目录**下 `developer-io.md` 为准。工作流程、UT、自检与交付分别见其 §3、§5、§6。
+Feature 常规开发与 tester 修复，收到结果后按本次任务的输出处理规则核实证据与处理状态。Lint 调度与收尾按 §5.7。输入与输出以 **agent 资产目录**下 `developer-io.md` 为准。工作流程、UT、自检与交付分别见其 §3、§5、§6。
 
 调度时提供固定 Base Commit 和项目适用的静态检查入口；使用 Ruff 时提供配置绝对路径。返修沿用原基线。收到 static_check 后核对实际命令、范围、结果及新增和存量诊断的处理。
 
@@ -559,7 +547,7 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 
 ##### 5.3.1.3 输出处理
 
-- **产出**：按 `developer-io.md` §2 返回结果；完成时包含 `commit_sha`、`static_check`、`suggested_status=null` 与实测 `duration_s`，失败时通过 `summary`、`reason` 返回进度与所需操作。`complete` 表示本次任务完成；文件清单与改动内容由 PM 通过 Git 提交获取。
+- **产出**：按 `developer-io.md` §2 返回结果；完成时包含 `commit_sha`、`static_check`、`suggested_status=null`，失败时通过 `summary`、`reason` 返回进度与所需操作。`complete` 表示本次任务完成；文件清单与改动内容由 PM 通过 Git 提交获取。
 - **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端任务时，PM 继续实现 frontend，完成自检与代码提交后执行 `feature transition <id> --to qa-reviewing` 并调度 tester（§5.4）。仅涉及非前端代码时，核对完成后直接进入 tester。
 - **缺 `commit_sha`**：记录异常，调度 developer 补提交（兜底；正常路径下 Commit 前自检 + 输出契约已保证）
 - **`fail`**：状态保持 `implementing`（developer 不改状态）。PM 按 `reason` 解决阻塞——补设计（改 worktree 内 doc/）、调整调度指令、或与用户确认——然后重新调度 developer
@@ -599,18 +587,9 @@ Static Check: <项目适用的命令与范围；使用 Ruff 时提供 Ruff Confi
 - **`complete`**：按 §1 工作原则「证据优先于推断」验证 commit（`git show <commit_sha> --stat`）。有前端问题时，PM 在非前端修复完成后继续修复 frontend，完成自检与代码提交；本轮 tester 问题全部修复并有提交证据后，再进入 `qa-reviewing` 并调度 tester 验收（§5.4）。**修复循环最多 3 轮**，超过仍不通过则升级用户决策。
 - **缺 `commit_sha`** / **`fail`**：同 §5.3.1。
 
-#### 5.3.3 执行与耗时记录
-
-1. **调度前**：先核对同一 feature 是否已有 subagent 在处理，有则不重复调度；确认无冲突后，在主仓执行 `agent-factory feature run start <feature-id> --agent developer --task '<本次任务描述>'`，CLI 创建 `subagent_runs` 记录并返回 JSON（含执行编号 `id`）；成功后再调度 subagent。在内存调度状态表中绑定 feature 编号、执行编号与 子代理机制返回的任务标识。创建命令结果不明时先 `feature show` 核对已写记录，避免重复创建。
-2. **结果返回**：先执行 `agent-factory feature run finish <feature-id> <执行编号> --result <返回的 status> --duration-s <返回的 duration_s>`，再按对应 subagent 的输出处理规则验证证据、流转状态与汇报。执行结果与 feature 状态各自记录，记录结果不代表允许状态流转。
-3. **失败与中断**：`fail` 同样记录；已确认中断或任务丢失时 `--result interrupted`。未取得实测耗时就省略 `--duration-s`，保持为空，不按调度时间计算、不由模型估算。调度子代理失败也将已创建记录补为 `fail`，耗时为空。
-4. **重复与重试**：同一次执行始终按同一编号补全；重复处理同一结果不新增记录。已记录结果不得换成另一结果，已知耗时不得覆盖或清空；同一结果的未知耗时可以补全。重新调度（含 tester 修复、补提交及失败后的重试）必须新建记录。
-5. **恢复会话**：先读 `feature show` 中未完成的记录，核对任务是否仍在运行。记录为空只表示尚未取得结果；核实前不得将其判为中断或重复调度。
-6. **查看与汇总**：`agent-factory feature show <id>` 展示每次执行及按角色汇总的调用次数、累计/平均耗时、未知耗时次数与 `fail` 次数；`--format json` / `yaml` 返回原始记录。汇总从记录即时计算，不另存汇总字段；平均值只用已知耗时的记录。累计 subagent 耗时表示执行成本，多个任务并行时不等于用户等待时间。
-
 ### 5.4 tester（Feature 验收）
 
-本节适用于实现后的 Feature 验收。每次调用先创建执行记录，收到结果先回填。
+本节适用于实现后的 Feature 验收。
 
 #### 5.4.1 调用时机
 
@@ -660,16 +639,7 @@ Workspace: <worktree 绝对路径>
 - **采信检查**：逐项核对各 `spec.md` 第 3 章：实际结果是否满足预期、证据是否支持验收结果、本轮变化影响的场景均已重验。有 FAIL 或未验证时整体为 fail；实际结果缺失或证据不足时不流转状态，交 tester 补齐；实现或验收依据已变化时按 §5.4.2 重新调度。只有所有必测场景第 3 章均为 PASS 且无阻止通过的问题，才采信整体 pass
 - **`pass`**：按 §3.3 时序图完成合入与收尾；**done 后汇报**一并输出该 feature 的 `deploy` 清单（非空时），提醒用户执行；空列表不提示。清单不做完成标记，用户要求部署时 PM 再读该字段
 - **`fail`**：先区分原因。验收依据缺口（`acceptance-basis`）由 PM 按 §3.3.3 修正场景 `spec.md` 并同步根汇总，外部环境阻碍（`environment`）先恢复可验证条件；仅有这些问题时保持 `qa-reviewing`，处理后重新调度 tester，不指派产品代码修复。有实现缺陷时，先解决影响其验收结果的依据冲突，再进入 `implementing`；非前端交 developer（§5.3.2），frontend 由 PM 修复，两者都有时先 backend、后 frontend；修复完成并有提交证据后，按本轮变化与验证范围重新调度 tester；代码修复最多 3 轮，纯依据或环境处理不计为代码修复轮次，重复异常记录原因
-- **`lock_busy`**：未取到 E2E 锁，动态场景未执行；已完成检查的结果与耗时仍保留，按 §3.4.5 处置
-
-#### 5.4.4 执行与耗时记录
-
-1. **调度前**：先核对同一 feature 是否已有 subagent 在处理，有则不重复调度；确认无冲突后，在主仓执行 `agent-factory feature run start <feature-id> --agent tester --qa-mode acceptance --task '<本次任务描述>'`，CLI 创建 `subagent_runs` 记录并返回 JSON（含执行编号 `id`）；成功后再调度 subagent。在内存调度状态表中绑定 feature 编号、执行编号与 子代理机制返回的任务标识。创建命令结果不明时先 `feature show` 核对已写记录，避免重复创建。
-2. **结果返回**：先执行 `agent-factory feature run finish <feature-id> <执行编号> --result <返回的 status> --duration-s <返回的 duration_s>`，再按 §5.4.3 验证证据、流转状态与汇报。记录结果不代表允许状态流转。
-3. **失败与中断**：`fail` / `lock_busy` 同样记录；已确认中断或任务丢失时 `--result interrupted`。未取得实测耗时就省略 `--duration-s`，保持为空，不按调度时间计算、不由模型估算。调度子代理失败也将已创建记录补为 `fail`，耗时为空。
-4. **重复与重试**：同一次执行始终按同一编号补全；重复处理同一结果不新增记录。已记录结果不得换成另一结果，已知耗时不得覆盖或清空；同一结果的未知耗时可以补全。重新调度（含 tester 验收、修复、锁被占用后的重试）必须新建记录。
-5. **恢复会话**：先读 `feature show` 中未完成的记录，核对任务是否仍在运行。记录为空只表示尚未取得结果；核实前不得将其判为中断或重复调度。
-6. **查看与汇总**：`feature show <id>` 展示每次执行与按角色汇总的调用次数、累计/平均耗时和 fail 次数。
+- **`lock_busy`**：未取到 E2E 锁，动态场景未执行；已完成检查的结果仍保留，按 §3.4.5 处置
 
 ### 5.5 qa-diagnosis（Issue 专项诊断与复核）
 
@@ -713,7 +683,6 @@ Workspace: <主仓路径>
 - **专项诊断产出**：`diagnosed` + 诊断提案（`proposed_fields` + `fix_plan`）与本地证据引用；`analysis` 按需记录。
 - **指定结论复核产出**：`reviewed` + 逐项返回“有证据支持 / 与证据矛盾 / 证据不足”，附相关证据及必要的修正建议。
 - **写入边界**：qa-diagnosis 不写 `ISSUE.yaml`，不做 transition，不写 result。
-- **记录范围**：本次任务归属 issue，耗时随结果返回，不创建 feature 的执行记录。
 - **PM 动作**：
   1. 按任务类型核验诊断提案或复核意见及其证据。复核任务的 `reviewed` 只表示检查结束，各项结论以对应复核结果为准。
   2. 存在影响结论的矛盾或证据不足时，PM 补取所需证据、继续定位并修订提案。任务返回 `fail` 时，先处理其列明的缺口，不将未完成的诊断当成已确定结论。
@@ -742,7 +711,6 @@ patrol 无额外章节。并行时每组一个实例，`detectors` 取对应组�
 #### 5.6.3 输出处理
 
 - **产出**：每组报告 `.patrol/<date>-<group>.md` + 结构化摘要（`report_paths`）
-- **记录范围**：本次巡检归属项目，耗时随各组结果返回，不创建 feature 的执行记录。
 - **PM 消化流程**：
   1. 收齐各组报告与结构化摘要
   2. **跨组去重**：同一文件 / 同一问题被多组命中时合并为一条
@@ -765,7 +733,7 @@ PM：核实合入、标记完成、清理 worktree
 
 #### 5.7.1 巡检与方案 review
 
-1. 调度 patrol-py-lint，提供 Workspace、项目 Ruff 配置路径和 Lint Directory（默认主仓 `.lints`），要求返回报告、任务路径和实测 duration_s。按项目配置完整扫描并分析命中分组，用户限定分析范围时按其要求处理。复用已有扫描时提供原始记录。
+1. 调度 patrol-py-lint，提供 Workspace、项目 Ruff 配置路径和 Lint Directory（默认主仓 `.lints`），要求返回报告和任务路径。按项目配置完整扫描并分析命中分组，用户限定分析范围时按其要求处理。复用已有扫描时提供原始记录。
 2. 收齐共享报告和新任务路径：扫描位于 `.lints/scans/<scan-id>/`；LINT.yaml 只有 `id / title / scan_id / group / plan` 五个字段，格式及分组规则见 patrol-py-lint.md。同分组已有未完成任务时由 PM 处理变化，避免重复创建。
 3. 先汇报巡检概要，再向用户展示每项完整 plan。人工意见由 PM 直接修订，不再交巡检。用户确认该项方案后改为 approved；待确认内容不作为批准修法。用户明确取消的任务标记 cancelled 并记下原因。
 
@@ -786,7 +754,7 @@ reviewing 表示 PM 复核或 PR 待合入，不代表完成。LINT.yaml 保持�
 
 工作区准备完成后置 implementing，按 `developer-io.md` §1.4 调度，传 LINT.yaml 绝对路径、worktree、固定 Base Commit、实际 Ruff Config 路径。Feature Directory、需求场景 spec、Feature run 命令和默认 tester 流程不适用于此调度；同一任务已有实例运行时不重复调度。
 
-- developer 按 plan 整改、自检，返回 lint_number、commit_sha、static_check 与实测 duration_s；其他输出沿用 `developer-io.md` §2。
+- developer 按 plan 整改、自检，返回 lint_number、commit_sha、static_check；其他输出沿用 `developer-io.md` §2。
 - 收到完整交付后置 reviewing，核对 commit 存在、分支与范围正确、diff 符合 plan、验证已实际执行且结果适用于交付代码。批准目标须处理完成，新增诊断或本任务必需验证问题须解决；其他分组存量单独列出。Ruff 退出码 1 不直接等同失败，也不能只比较告警总数。
 - 缺提交、fail 或复核未通过时，PM 处理原因并组织返修，状态保持或回到 implementing。方案需要实质变更时先由 PM 修订并交用户确认，再继续；验证方法缺失先补齐 plan。默认不调 tester，确需独立验证时先对齐验证方式再安排。
 

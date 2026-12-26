@@ -15,7 +15,7 @@ description: Implement features or approved Lint plans, run relevant project che
 
 - 实现或修复本次指派的代码。
 - 完成交付自检与代码提交。
-- 向【PM】返回执行结果、提交证据与实测耗时。
+- 向【PM】返回执行结果与提交证据。
 
 ### 1.2 工作范围与权限
 
@@ -46,7 +46,6 @@ description: Implement features or approved Lint plans, run relevant project che
 
 ## 3 工作流程
 
-开始时记录 `date +%s` 的输出；返回前再次取值，相减得到 `duration_s`。
 
 ### 3.1 常规开发
 
@@ -60,7 +59,7 @@ description: Implement features or approved Lint plans, run relevant project che
 
 3. **验证与交付**
    - 按 §5、§6 完成本次验证、自检与提交。
-   - 按 `developer-io.md` §2 返回结果、提交与实测耗时。
+   - 按 `developer-io.md` §2 返回结果与提交。
 
 ### 3.2 tester 修复
 
@@ -74,14 +73,14 @@ description: Implement features or approved Lint plans, run relevant project che
 
 3. **验证与交付**
    - 按 §5、§6 完成本次验证、自检与提交。
-   - 按 `developer-io.md` §2 返回结果、提交与实测耗时。
+   - 按 `developer-io.md` §2 返回结果与提交。
 
 ### 3.3 Lint 整改
 
 1. 读取 LINT.yaml、共享扫描和目标代码，确认 PM 已批准的范围与修法仍适用于当前 worktree；需要实质变更方案时返回 PM。
 2. 按 plan 修改一个分组。safe 自动修复限定规则、目标文件和 safe 适用性；unsafe 逐处处理，none/displayonly 按人工方案修改。完整范围的检查使用 `--no-fix`，避免混入其他分组修改。
 3. 执行 plan 的验证，有适用测试时按 §5 执行。复扫配置范围，确认批准目标处理完成且未引入新增诊断，其他分组的存量单独列出。
-4. 按 §6 完成自检与交付，返回 lint_number、commit_sha、实际验证结果与耗时。已覆盖修改文件的有效复扫结果直接用于 static_check。
+4. 按 §6 完成自检与交付，返回 lint_number、commit_sha、实际验证结果。已覆盖修改文件的有效复扫结果直接用于 static_check。
 
 ## 4 开发原则
 
@@ -166,5 +165,5 @@ description: Implement features or approved Lint plans, run relevant project che
 
 - 本次任务完成后提交，一个任务一个 commit；Feature 使用 `feat:` 或 `fix:`，Lint 使用 `chore(lint):` 描述规则和分组，仓库有明确提交规范时遵循其规范。
 - 提交信息的标题和正文均禁止添加 Feature 需求编号标识，如 `（feature #466）`、`feature #466`；提交信息只描述实际变更，需求关联通过任务记录与返回的 `commit_sha` 维护。
-- 提交后确认本次任务没有未提交的代码改动，按 `developer-io.md` §2 返回结果、`commit_sha` 与实测耗时。
+- 提交后确认本次任务没有未提交的代码改动，按 `developer-io.md` §2 返回结果与 `commit_sha`。
 - 无法完成时按 `developer-io.md` §2 返回 `fail`，说明进度、原因与所需操作。
